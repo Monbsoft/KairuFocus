@@ -49,6 +49,20 @@ public sealed class GetCommunityMembershipQueryHandlerTests
     }
 
     [Fact]
+    public async Task Should_ReturnLink_When_MemberChoseCustomAmbiance()
+    {
+        var me = User.Create("gh-1", "octocat", "The Octocat", null, MembershipTestData.AvatarUrl);
+        var sut = CreateSut(me);
+        _profiles.Seed(me.Id, "bobby", customAmbiance: CustomAmbiance.Create("https://youtu.be/rFZHOHl-L8A", "Ma radio").Value);
+
+        var result = await sut.Handle(new GetCommunityMembershipQuery());
+
+        Assert.Equal("https://www.youtube.com/watch?v=rFZHOHl-L8A", result.CustomAmbianceUrl);
+        Assert.Equal("Ma radio", result.CustomAmbianceLabel);
+        Assert.Null(result.AmbianceCode);
+    }
+
+    [Fact]
     public async Task Should_ReturnChosenNameWithoutAvatar_When_NameIsChosen()
     {
         var me = User.Create("gh-1", "octocat", "The Octocat", null, MembershipTestData.AvatarUrl);

@@ -117,7 +117,8 @@ public sealed class CommunityEndpointsTests : IClassFixture<GamificationApiFixtu
               "isMember": true, "name": "RenardAgile", "nameSource": "GitHub",
               "avatarUrl": "https://avatars.githubusercontent.com/u/1",
               "gitHubLogin": "RenardAgile", "gitHubLoginAvailable": true,
-              "presenceConsented": true, "ambianceCode": null
+              "presenceConsented": true, "ambianceCode": null,
+              "customAmbianceUrl": null, "customAmbianceLabel": null
             }
             """, response);
     }
@@ -845,7 +846,9 @@ public sealed class CommunityEndpointsTests : IClassFixture<GamificationApiFixtu
         GitHubLogin: "RenardAgile",
         GitHubLoginAvailable: true,
         PresenceConsented: true,
-        AmbianceCode: null);
+        AmbianceCode: null,
+        CustomAmbianceUrl: null,
+        CustomAmbianceLabel: null);
 
     private static readonly MemberProfileViewModel SampleProfile = new(
         Name: "RenardAgile",
