@@ -22,9 +22,7 @@ public sealed class CommunitySettingsSectionTests
     [Fact]
     public async Task Should_OfferOnlyAucune_When_MemberOpensSettingsWithEmptyCatalogue()
     {
-        // The culture is an AsyncLocal: setting it here does not leak into the other tests.
-        CultureInfo.CurrentCulture = new CultureInfo("fr");
-        CultureInfo.CurrentUICulture = new CultureInfo("fr");
+        UseFrenchCulture();
 
         var handler = new RoutingHandler(new Dictionary<string, object>
         {
@@ -35,12 +33,7 @@ public sealed class CommunitySettingsSectionTests
         });
         using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
 
-        await using var context = new BunitContext();
-        context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddLocalization();
-        context.Services.AddSingleton(TimeProvider.System);
-        context.Services.AddScoped<CommunityFormatter>();
-        context.Services.AddSingleton(new CommunityApiClient(http));
+        await using var context = CreateContext(http);
 
         var cut = context.Render<CommunitySettingsSection>();
 
@@ -61,6 +54,59 @@ public sealed class CommunitySettingsSectionTests
         var only = Assert.Single(options);
         Assert.Equal("Aucune", only.TextContent.Trim());
         Assert.Equal("", only.GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Should_OfferNoAmbianceList_When_NonMemberOpensSettings()
+    {
+        UseFrenchCulture();
+
+        // The catalogue is served (and empty): the missing list must come from the membership status, not the catalogue.
+        var handler = new RoutingHandler(new Dictionary<string, object>
+        {
+            [MembershipPath] = new CommunityMembershipDto(
+                IsMember: false, Name: null, NameSource: null, AvatarUrl: null,
+                GitHubLogin: null, GitHubLoginAvailable: false),
+            [AmbiancesPath] = Array.Empty<AmbianceDto>(),
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
+
+        await using var context = CreateContext(http);
+
+        var cut = context.Render<CommunitySettingsSection>();
+
+        await cut.WaitForAssertionAsync(() => cut.Find("h5#mydesk-title"), TimeSpan.FromSeconds(5));
+
+        Assert.Equal("Mon bureau", cut.Find("h5#mydesk-title").TextContent.Trim());
+        Assert.Empty(cut.FindAll("select#mydesk-ambiance"));
+        Assert.Empty(cut.FindAll("label[for='mydesk-ambiance']"));
+
+        var section = cut.Find("section[aria-labelledby='mydesk-title']");
+        Assert.Contains("Active la communauté pour choisir l'ambiance de ton bureau.", section.TextContent);
+        var join = section.QuerySelector("a[href='settings#communaute']");
+        Assert.NotNull(join);
+        Assert.Equal("Activer la communauté", join.TextContent.Trim());
+
+        Assert.Contains(MembershipPath, handler.Served);
+        Assert.DoesNotContain(AmbiancesPath, handler.Served);
+    }
+
+    // The culture is an AsyncLocal: setting it here does not leak into the other tests.
+    private static void UseFrenchCulture()
+    {
+        CultureInfo.CurrentCulture = new CultureInfo("fr");
+        CultureInfo.CurrentUICulture = new CultureInfo("fr");
+    }
+
+    private static BunitContext CreateContext(HttpClient http)
+    {
+        var context = new BunitContext();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddLocalization();
+        context.Services.AddSingleton(TimeProvider.System);
+        context.Services.AddScoped<CommunityFormatter>();
+        context.Services.AddSingleton(new CommunityApiClient(http));
+        return context;
     }
 
     /// <summary>Answers the known paths with their JSON body and records them; anything else is a 404.</summary>
