@@ -60,4 +60,11 @@ public sealed class AmbianceCatalogueTests
         Assert.NotNull(catalogue);
         Assert.Equal(catalogue.All.Count, catalogue.All.Select(a => a.Code).Distinct(StringComparer.Ordinal).Count());
     }
+
+    // Freezes the empty catalogue until the real list is supplied; update this test when it is filled in.
+    [Fact]
+    public void Should_HaveNoEntry_When_DefaultCatalogue()
+    {
+        Assert.Empty(AmbianceCatalogue.Default.All);
+    }
 }
