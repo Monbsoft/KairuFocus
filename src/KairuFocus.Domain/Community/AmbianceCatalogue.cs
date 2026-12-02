@@ -9,8 +9,20 @@ public sealed class AmbianceCatalogue
     public const string YouTubeVideoPrefix = "https://www.youtube.com/watch?v=";
     public const int MaxCodeLength = 40;
 
-    // Empty until the real list is provided: no URL is invented here.
-    private static readonly Ambiance[] DefaultEntries = [];
+    // Catalogue validated by the founder; videos checked on 2026-12-02. A live stream that restarts gets a new
+    // video id: its entry must then be updated here (no automatic resolution). Published mixes keep their address.
+    private static readonly Ambiance[] DefaultEntries =
+    [
+        new("lofi-girl", "Lofi Girl — lofi hip hop radio", AmbianceCategory.Lofi, YouTubeVideoPrefix + "rFZHOHl-L8A"),
+        new("chillhop-radio", "Chillhop Radio", AmbianceCategory.Lofi, YouTubeVideoPrefix + "5yx6BWlEVcY"),
+        new("serenity-anime-cafe-lofi", "Serenity Anime Café — Study & Work with Me", AmbianceCategory.Lofi, YouTubeVideoPrefix + "Sz-2zcVl5-M"),
+        new("lofi-girl-jazz", "Lofi Girl — jazz lofi radio", AmbianceCategory.JazzBlues, YouTubeVideoPrefix + "E2vONfzoyRI"),
+        new("cafe-music-bgm-jazz-piano", "Cafe Music BGM — Relaxing Jazz Piano Radio", AmbianceCategory.JazzBlues, YouTubeVideoPrefix + "Dx5qFachd3A"),
+        new("lofi-girl-classical", "Lofi Girl — classical music radio", AmbianceCategory.Classical, YouTubeVideoPrefix + "jXAEIWcGXwE"),
+        new("halidonmusic-study", "HALIDONMUSIC — Classical Music for Studying", AmbianceCategory.Classical, YouTubeVideoPrefix + "4eAICm5vg6E"),
+        new("lofi-girl-piano", "Lofi Girl — relaxing piano radio", AmbianceCategory.RelaxFocus, YouTubeVideoPrefix + "N0snMcR6aaA"),
+        new("serenity-anime-cafe-work", "Serenity Anime Café — Calm Work Ambience", AmbianceCategory.RelaxFocus, YouTubeVideoPrefix + "GoWmBc-OJL4"),
+    ];
 
     private readonly Ambiance[] _entries;
     private readonly Dictionary<string, Ambiance> _byCode;

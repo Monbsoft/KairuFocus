@@ -61,10 +61,24 @@ public sealed class AmbianceCatalogueTests
         Assert.Equal(catalogue.All.Count, catalogue.All.Select(a => a.Code).Distinct(StringComparer.Ordinal).Count());
     }
 
-    // Freezes the empty catalogue until the real list is supplied; update this test when it is filled in.
+    // Freezes the validated catalogue (codes, order, categories); URLs and labels are not frozen on purpose,
+    // they change when a live stream restarts.
     [Fact]
-    public void Should_HaveNoEntry_When_DefaultCatalogue()
+    public void Should_HoldValidatedAmbiances_When_DefaultCatalogue()
     {
-        Assert.Empty(AmbianceCatalogue.Default.All);
+        var all = AmbianceCatalogue.Default.All;
+
+        Assert.Equal(
+        [
+            "lofi-girl", "chillhop-radio", "serenity-anime-cafe-lofi",
+            "lofi-girl-jazz", "cafe-music-bgm-jazz-piano",
+            "lofi-girl-classical", "halidonmusic-study",
+            "lofi-girl-piano", "serenity-anime-cafe-work",
+        ], all.Select(a => a.Code));
+
+        Assert.Equal(3, all.Count(a => a.Category == AmbianceCategory.Lofi));
+        Assert.Equal(2, all.Count(a => a.Category == AmbianceCategory.JazzBlues));
+        Assert.Equal(2, all.Count(a => a.Category == AmbianceCategory.Classical));
+        Assert.Equal(2, all.Count(a => a.Category == AmbianceCategory.RelaxFocus));
     }
 }

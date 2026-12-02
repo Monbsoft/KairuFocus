@@ -57,6 +57,57 @@ public sealed class CommunitySettingsSectionTests
     }
 
     [Fact]
+    public async Task Should_OfferAmbiancesGroupedByCategory_When_MemberOpensSettingsWithCatalogue()
+    {
+        UseFrenchCulture();
+
+        // Served out of component order, and without any JazzBlues entry: no group must be produced for it.
+        var handler = new RoutingHandler(new Dictionary<string, object>
+        {
+            [MembershipPath] = new CommunityMembershipDto(
+                IsMember: true, Name: "tomtom", NameSource: "Chosen", AvatarUrl: null,
+                GitHubLogin: null, GitHubLoginAvailable: false, PresenceConsented: true, AmbianceCode: null),
+            [AmbiancesPath] = new[]
+            {
+                new AmbianceDto("focus-one", "Focus One", "RelaxFocus", "https://example.test/focus-one"),
+                new AmbianceDto("lofi-a", "Lofi A", "Lofi", "https://example.test/lofi-a"),
+                new AmbianceDto("classic-a", "Classic A", "Classical", "https://example.test/classic-a"),
+                new AmbianceDto("lofi-b", "Lofi B", "Lofi", "https://example.test/lofi-b"),
+            },
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
+
+        await using var context = CreateContext(http);
+
+        var cut = context.Render<CommunitySettingsSection>();
+
+        await cut.WaitForAssertionAsync(() =>
+        {
+            Assert.False(cut.Find("select#mydesk-ambiance").HasAttribute("disabled"));
+        }, TimeSpan.FromSeconds(5));
+
+        var select = cut.Find("select#mydesk-ambiance");
+
+        // "Aucune" comes first, outside any group.
+        var first = select.Children[0];
+        Assert.Equal("OPTION", first.TagName);
+        Assert.Equal("Aucune", first.TextContent.Trim());
+        Assert.Equal("", first.GetAttribute("value"));
+
+        // Groups follow the component order (Lofi, Classical, RelaxFocus); JazzBlues is empty so it is absent.
+        var groups = select.QuerySelectorAll("optgroup").ToList();
+        Assert.Equal(["Lofi", "Classique", "Relaxation et focus"], groups.Select(g => g.GetAttribute("label")));
+        Assert.Equal(5, select.QuerySelectorAll("option").Length); // "Aucune" + the 4 served ambiances
+
+        static (string? Value, string Text)[] OptionsOf(AngleSharp.Dom.IElement group) =>
+            group.QuerySelectorAll("option").Select(o => (o.GetAttribute("value"), o.TextContent.Trim())).ToArray();
+
+        Assert.Equal([("lofi-a", "Lofi A"), ("lofi-b", "Lofi B")], OptionsOf(groups[0]));
+        Assert.Equal([("classic-a", "Classic A")], OptionsOf(groups[1]));
+        Assert.Equal([("focus-one", "Focus One")], OptionsOf(groups[2]));
+    }
+
+    [Fact]
     public async Task Should_OfferNoAmbianceList_When_NonMemberOpensSettings()
     {
         UseFrenchCulture();
