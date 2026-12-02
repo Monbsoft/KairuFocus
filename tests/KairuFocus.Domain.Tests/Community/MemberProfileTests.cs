@@ -162,4 +162,62 @@ public sealed class MemberProfileTests
         Assert.Equal(DomainErrors.Community.UnknownAmbiance, result.Error);
         Assert.Equal("lofi", profile.AmbianceCode);
     }
+
+    private static CustomAmbiance MyLink() =>
+        CustomAmbiance.Create("https://youtu.be/rFZHOHl-L8A", "Ma radio").Value;
+
+    [Fact]
+    public void Should_SetLinkAndClearCode_When_CustomAmbianceChosen()
+    {
+        var profile = NewProfile();
+        profile.ChooseAmbiance("lofi", Catalogue);
+        var link = MyLink();
+
+        profile.ChooseCustomAmbiance(link);
+
+        Assert.Null(profile.AmbianceCode);
+        Assert.Equal(link, profile.Ambiance.Custom);
+        Assert.Null(profile.Ambiance.Code);
+    }
+
+    [Fact]
+    public void Should_ClearLink_When_CatalogueAmbianceChosen()
+    {
+        var profile = NewProfile();
+        profile.ChooseCustomAmbiance(MyLink());
+
+        var result = profile.ChooseAmbiance("lofi", Catalogue);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(new AmbianceChoice("lofi", null), profile.Ambiance);
+        Assert.Null(profile.CustomAmbianceKind);
+        Assert.Null(profile.CustomAmbianceYouTubeId);
+        Assert.Null(profile.CustomAmbianceLabel);
+    }
+
+    [Fact]
+    public void Should_ClearLink_When_AmbianceClearedWithNull()
+    {
+        var profile = NewProfile();
+        profile.ChooseCustomAmbiance(MyLink());
+
+        var result = profile.ChooseAmbiance(null, Catalogue);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(AmbianceChoice.None, profile.Ambiance);
+    }
+
+    [Fact]
+    public void Should_KeepLink_When_CatalogueCodeIsUnknown()
+    {
+        var profile = NewProfile();
+        var link = MyLink();
+        profile.ChooseCustomAmbiance(link);
+
+        var result = profile.ChooseAmbiance("nope", Catalogue);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(DomainErrors.Community.UnknownAmbiance, result.Error);
+        Assert.Equal(link, profile.Ambiance.Custom);
+    }
 }

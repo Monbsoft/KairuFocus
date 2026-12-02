@@ -41,6 +41,8 @@ public sealed class AmbianceCatalogue
                 throw new ArgumentException("An ambiance cannot be null.", nameof(entries));
             if (string.IsNullOrWhiteSpace(entry.Code))
                 throw new ArgumentException("An ambiance code cannot be empty.", nameof(entries));
+            if (string.Equals(entry.Code, CustomAmbiance.Code, StringComparison.Ordinal))
+                throw new ArgumentException($"The ambiance code '{entry.Code}' is reserved for the member's own link.", nameof(entries));
             if (entry.Code.Length > MaxCodeLength)
                 throw new ArgumentException($"The ambiance code '{entry.Code}' is longer than {MaxCodeLength} characters.", nameof(entries));
             if (entry.VideoUrl is null || !entry.VideoUrl.StartsWith(YouTubeVideoPrefix, StringComparison.Ordinal))

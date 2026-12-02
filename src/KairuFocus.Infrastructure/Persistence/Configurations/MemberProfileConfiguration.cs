@@ -70,6 +70,23 @@ public sealed class MemberProfileConfiguration : IEntityTypeConfiguration<Member
             .HasColumnType("nvarchar(40)")
             .HasMaxLength(AmbianceCatalogue.MaxCodeLength);
 
+        // The member's own YouTube link: three nullable columns, all null or kind + id set. Ambiance is the
+        // computed view over AmbianceCode and these columns, not a column.
+        builder.Ignore(p => p.Ambiance);
+
+        builder.Property(p => p.CustomAmbianceKind)
+            .HasConversion<string>()
+            .HasColumnType("nvarchar(20)")
+            .HasMaxLength(20);
+
+        builder.Property(p => p.CustomAmbianceYouTubeId)
+            .HasColumnType("nvarchar(64)")
+            .HasMaxLength(CustomAmbiance.MaxYouTubeIdLength);
+
+        builder.Property(p => p.CustomAmbianceLabel)
+            .HasColumnType("nvarchar(40)")
+            .HasMaxLength(CustomAmbiance.MaxLabelLength);
+
         builder.HasOne<User>()
             .WithOne()
             .HasForeignKey<MemberProfile>(p => p.Id)

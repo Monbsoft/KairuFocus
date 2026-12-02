@@ -80,6 +80,29 @@ public sealed class MemberPresenceConfigurationTests
         Assert.Null(ambiance.GetDefaultValueSql());
     }
 
+    [Fact]
+    public void Should_MapCustomAmbianceAsThreeNullableColumns_When_ModelIsBuilt()
+    {
+        var profile = Model().FindEntityType(typeof(MemberProfile))!;
+
+        var kind = profile.FindProperty(nameof(MemberProfile.CustomAmbianceKind))!;
+        Assert.Equal("nvarchar(20)", kind.GetColumnType());
+        Assert.Equal(20, kind.GetMaxLength());
+        Assert.True(kind.IsNullable);
+
+        var youTubeId = profile.FindProperty(nameof(MemberProfile.CustomAmbianceYouTubeId))!;
+        Assert.Equal("nvarchar(64)", youTubeId.GetColumnType());
+        Assert.Equal(CustomAmbiance.MaxYouTubeIdLength, youTubeId.GetMaxLength());
+        Assert.True(youTubeId.IsNullable);
+
+        var label = profile.FindProperty(nameof(MemberProfile.CustomAmbianceLabel))!;
+        Assert.Equal("nvarchar(40)", label.GetColumnType());
+        Assert.Equal(CustomAmbiance.MaxLabelLength, label.GetMaxLength());
+        Assert.True(label.IsNullable);
+
+        Assert.Null(profile.FindProperty(nameof(MemberProfile.Ambiance)));
+    }
+
     private static IModel Model()
     {
         var options = new DbContextOptionsBuilder<KairuFocusDbContext>()
