@@ -37,8 +37,16 @@
     outline-offset: 2px;
 }
 
-/* A long label without spaces wraps instead of widening the card. */
+/* One line: a long name (up to 40 characters, free text, stacked diacritics) is cut with an ellipsis instead of widening
+   or heightening the card; the whole name stays in the accessible name of the link. */
 .kf-ambiance__name {
     min-width: 0;
-    overflow-wrap: anywhere;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kf-ambiance__arrow {
+    flex: none;
 }

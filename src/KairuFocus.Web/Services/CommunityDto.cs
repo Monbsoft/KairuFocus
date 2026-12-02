@@ -6,7 +6,9 @@ namespace KairuFocus.Web.Services;
 // No contract carries a user or session identifier.
 
 /// <summary>GET membership. Name, NameSource ("GitHub" or "Chosen") and AvatarUrl are null for a non-member.
-/// GitHubLogin is the login proposed as a name; GitHubLoginAvailable tells whether it can be taken.</summary>
+/// GitHubLogin is the login proposed as a name; GitHubLoginAvailable tells whether it can be taken.
+/// CustomAmbianceUrl (the address as the server rewrote it) and CustomAmbianceLabel (the display name) are null
+/// when the member has no YouTube link of their own; a member never has both a catalogue code and a link.</summary>
 public sealed record CommunityMembershipDto(
     bool IsMember,
     string? Name,
@@ -15,7 +17,9 @@ public sealed record CommunityMembershipDto(
     string? GitHubLogin,
     bool GitHubLoginAvailable,
     bool PresenceConsented = false,
-    string? AmbianceCode = null);
+    string? AmbianceCode = null,
+    string? CustomAmbianceUrl = null,
+    string? CustomAmbianceLabel = null);
 
 /// <summary>A member shown in a stack or a list: name and optional avatar.</summary>
 public sealed record SprintMemberDto(string Name, string? AvatarUrl);
@@ -116,6 +120,20 @@ public enum NameChangeOutcome
 
 /// <summary>Membership is the new state after a success.</summary>
 public sealed record NameChangeResult(NameChangeOutcome Outcome, CommunityMembershipDto? Membership = null);
+
+/// <summary>PUT membership/ambiance with a YouTube link: 204 Saved, or the reason of a 400 (read from its <c>code</c>).</summary>
+public enum CustomAmbianceOutcome
+{
+    Saved,
+    /// <summary>400 invalid-youtube-url: the address is not one of the accepted YouTube forms.</summary>
+    InvalidUrl,
+    /// <summary>400 ambiance-label-too-long: the display name is longer than 40 characters.</summary>
+    LabelTooLong,
+    /// <summary>400 invalid-ambiance-label: the display name holds an invisible or formatting character.</summary>
+    InvalidLabel,
+    /// <summary>Any other failure (404, server error, network, unreadable body): nothing was changed.</summary>
+    Failed
+}
 
 public enum JoinSprintOutcome
 {

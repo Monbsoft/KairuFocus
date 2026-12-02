@@ -1087,6 +1087,9 @@
   <data name="Ambiance.None" xml:space="preserve">
 	<value>Нет</value>
   </data>
+  <data name="Ambiance.CustomFallback" xml:space="preserve">
+	<value>Видео YouTube</value>
+  </data>
   <data name="Ambiance.Category.Lofi" xml:space="preserve">
 	<value>Лоу-фай</value>
   </data>
@@ -1116,6 +1119,33 @@
   </data>
   <data name="Settings.MyDesk.NeedMember" xml:space="preserve">
 	<value>Включи сообщество, чтобы выбрать атмосферу своего стола.</value>
+  </data>
+  <data name="Settings.MyDesk.Custom" xml:space="preserve">
+	<value>Моя ссылка на YouTube</value>
+  </data>
+  <data name="Settings.MyDesk.Url" xml:space="preserve">
+	<value>Адрес YouTube</value>
+  </data>
+  <data name="Settings.MyDesk.UrlHint" xml:space="preserve">
+	<value>Видео, плейлист или прямой эфир канала YouTube.</value>
+  </data>
+  <data name="Settings.MyDesk.Name" xml:space="preserve">
+	<value>Отображаемое имя</value>
+  </data>
+  <data name="Settings.MyDesk.NameHint" xml:space="preserve">
+	<value>Не более 40 символов. Если пусто: «Видео YouTube».</value>
+  </data>
+  <data name="Settings.MyDesk.Save" xml:space="preserve">
+	<value>Сохранить</value>
+  </data>
+  <data name="Settings.MyDesk.InvalidUrl" xml:space="preserve">
+	<value>Адрес не распознан: вставь ссылку на видео, плейлист или прямой эфир канала YouTube.</value>
+  </data>
+  <data name="Settings.MyDesk.LabelTooLong" xml:space="preserve">
+	<value>Отображаемое имя — не более 40 символов.</value>
+  </data>
+  <data name="Settings.MyDesk.InvalidLabel" xml:space="preserve">
+	<value>Отображаемое имя содержит невидимый символ или символ форматирования.</value>
   </data>
   <data name="Settings.Community.Visible.Presence" xml:space="preserve">
 	<value>когда ты онлайн в KairuFocus;</value>

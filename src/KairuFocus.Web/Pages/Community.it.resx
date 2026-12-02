@@ -1087,6 +1087,9 @@
   <data name="Ambiance.None" xml:space="preserve">
 	<value>Nessuna</value>
   </data>
+  <data name="Ambiance.CustomFallback" xml:space="preserve">
+	<value>Video YouTube</value>
+  </data>
   <data name="Ambiance.Category.Lofi" xml:space="preserve">
 	<value>Lofi</value>
   </data>
@@ -1116,6 +1119,33 @@
   </data>
   <data name="Settings.MyDesk.NeedMember" xml:space="preserve">
 	<value>Attiva la community per scegliere l'atmosfera della tua scrivania.</value>
+  </data>
+  <data name="Settings.MyDesk.Custom" xml:space="preserve">
+	<value>Il mio link YouTube</value>
+  </data>
+  <data name="Settings.MyDesk.Url" xml:space="preserve">
+	<value>Indirizzo YouTube</value>
+  </data>
+  <data name="Settings.MyDesk.UrlHint" xml:space="preserve">
+	<value>Un video, una playlist o la diretta di un canale YouTube.</value>
+  </data>
+  <data name="Settings.MyDesk.Name" xml:space="preserve">
+	<value>Nome visualizzato</value>
+  </data>
+  <data name="Settings.MyDesk.NameHint" xml:space="preserve">
+	<value>Massimo 40 caratteri. Vuoto: «Video YouTube».</value>
+  </data>
+  <data name="Settings.MyDesk.Save" xml:space="preserve">
+	<value>Salva</value>
+  </data>
+  <data name="Settings.MyDesk.InvalidUrl" xml:space="preserve">
+	<value>Indirizzo non riconosciuto: incolla il link di un video, di una playlist o della diretta di un canale YouTube.</value>
+  </data>
+  <data name="Settings.MyDesk.LabelTooLong" xml:space="preserve">
+	<value>Il nome visualizzato può avere al massimo 40 caratteri.</value>
+  </data>
+  <data name="Settings.MyDesk.InvalidLabel" xml:space="preserve">
+	<value>Il nome visualizzato contiene un carattere invisibile o di formattazione.</value>
   </data>
   <data name="Settings.Community.Visible.Presence" xml:space="preserve">
 	<value>quando sei online su KairuFocus;</value>

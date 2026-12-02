@@ -1087,6 +1087,9 @@
   <data name="Ambiance.None" xml:space="preserve">
 	<value>なし</value>
   </data>
+  <data name="Ambiance.CustomFallback" xml:space="preserve">
+	<value>YouTube動画</value>
+  </data>
   <data name="Ambiance.Category.Lofi" xml:space="preserve">
 	<value>ローファイ</value>
   </data>
@@ -1116,6 +1119,33 @@
   </data>
   <data name="Settings.MyDesk.NeedMember" xml:space="preserve">
 	<value>デスクのアンビエンスを選ぶには、先にコミュニティを有効にしてください。</value>
+  </data>
+  <data name="Settings.MyDesk.Custom" xml:space="preserve">
+	<value>自分のYouTubeリンク</value>
+  </data>
+  <data name="Settings.MyDesk.Url" xml:space="preserve">
+	<value>YouTubeのアドレス</value>
+  </data>
+  <data name="Settings.MyDesk.UrlHint" xml:space="preserve">
+	<value>YouTubeの動画、プレイリスト、またはチャンネルのライブ配信。</value>
+  </data>
+  <data name="Settings.MyDesk.Name" xml:space="preserve">
+	<value>表示名</value>
+  </data>
+  <data name="Settings.MyDesk.NameHint" xml:space="preserve">
+	<value>40文字以内。空欄の場合は「YouTube動画」と表示されます。</value>
+  </data>
+  <data name="Settings.MyDesk.Save" xml:space="preserve">
+	<value>保存</value>
+  </data>
+  <data name="Settings.MyDesk.InvalidUrl" xml:space="preserve">
+	<value>アドレスを認識できません。YouTubeの動画、プレイリスト、またはチャンネルのライブ配信のリンクを貼り付けてください。</value>
+  </data>
+  <data name="Settings.MyDesk.LabelTooLong" xml:space="preserve">
+	<value>表示名は40文字以内にしてください。</value>
+  </data>
+  <data name="Settings.MyDesk.InvalidLabel" xml:space="preserve">
+	<value>表示名に不可視文字または書式設定文字が含まれています。</value>
   </data>
   <data name="Settings.Community.Visible.Presence" xml:space="preserve">
 	<value>KairuFocusにオンラインのとき</value>

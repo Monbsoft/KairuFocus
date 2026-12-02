@@ -1,7 +1,9 @@
 @* "🎧 Ambiance : Lofi Girl ↗", the listening ambiance chosen by the host of a desk (#50). A plain link that opens the
    video in a new tab: no player, no iframe, no call to YouTube from KairuFocus. Shown on a desk card (dark hero) and on
    the Pomodoro page (light or dark theme): the colours come from the caller through --kf-ambiance-* custom properties,
-   with Bootstrap fallbacks. The accessible name says whose desk it is and that a new tab opens. *@
+   with Bootstrap fallbacks. The accessible name says whose desk it is and that a new tab opens.
+   A YouTube link of the host's own (#51) arrives like a catalogue entry; its name is free text typed by the host, or
+   empty, in which case a translated default is shown. *@
 @inject CommunityFormatter F
 
 <p class="kf-ambiance">
@@ -10,13 +12,13 @@
     @if (SafeUrl is { } url)
     {
         <a class="kf-ambiance__link" href="@url" target="_blank" rel="noopener noreferrer"
-           aria-label="@F.Format("Ambiance.Aria", HostName, Ambiance.Label)">
-            <span class="kf-ambiance__name">@Ambiance.Label</span><span aria-hidden="true">↗</span>
+           aria-label="@F.Format("Ambiance.Aria", HostName, Name)">
+            <span class="kf-ambiance__name">@Name</span><span class="kf-ambiance__arrow" aria-hidden="true">↗</span>
         </a>
     }
     else
     {
-        <span class="kf-ambiance__name">@Ambiance.Label</span>
+        <span class="kf-ambiance__name">@Name</span>
     }
 </p>
 
@@ -26,8 +28,11 @@
     /// <summary>The host of the desk, whose ambiance it is (named in the accessible name of the link).</summary>
     [Parameter, EditorRequired] public string HostName { get; set; } = "";
 
-    /// <summary>The address comes from the server's fixed catalogue (YouTube only); anything but an absolute https address
-    /// is not made a link, as a guard.</summary>
+    /// <summary>The name shown: the label, or "Vidéo YouTube" (translated) when a link of the host's own has none.</summary>
+    private string Name => string.IsNullOrWhiteSpace(Ambiance.Label) ? F["Ambiance.CustomFallback"] : Ambiance.Label;
+
+    /// <summary>The address comes from the server (the fixed catalogue, or a YouTube link it validated and rewrote);
+    /// anything but an absolute https address is not made a link, as a guard.</summary>
     private string? SafeUrl =>
         Uri.TryCreate(Ambiance.Url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri.AbsoluteUri : null;
 }

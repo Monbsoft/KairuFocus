@@ -1,5 +1,7 @@
-@* "Mon bureau" in the settings of a community member: the ambiance of one's desk (a link to a music playlist,
-   shown on the desk in the Community page and to those who sit at it). The choice is saved as soon as it changes. *@
+@* "Mon bureau" in the settings of a community member: the ambiance of one's desk, shown on the desk in the Community
+   page and to those who sit at it. Either an entry of the catalogue (a music playlist) or, since #51, a YouTube link of
+   one's own with a display name. A catalogue entry (or "Aucune") is saved as soon as it is chosen; "Mon lien YouTube"
+   only shows its two fields, and "Enregistrer" sends them. *@
 @inject CommunityApiClient Community
 @inject CommunityFormatter F
 
@@ -26,27 +28,78 @@
         {
             <option value="@ambiance.Code">@ambiance.Label</option>
         }
+        <option value="@CustomChoice">@F["Settings.MyDesk.Custom"]</option>
     </select>
+
+    @if (_selected == CustomChoice)
+    {
+        @* novalidate: the server decides what an acceptable address is, and says so in the status below. *@
+        <form class="kf-mydesk__link" novalidate @onsubmit="SaveLinkAsync">
+            <div class="kf-mydesk__field">
+                <label class="form-label" for="mydesk-url">@F["Settings.MyDesk.Url"]</label>
+                <input type="text" id="mydesk-url" class="form-control kf-mydesk__input @(_urlInvalid ? "is-invalid" : "")"
+                       @ref="_urlInput" @bind="_url" @bind:event="oninput"
+                       inputmode="url" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"
+                       disabled="@_busy" aria-busy="@(_busy ? "true" : null)"
+                       aria-invalid="@(_urlInvalid ? "true" : null)"
+                       aria-describedby="@(_urlInvalid ? "mydesk-url-hint mydesk-status" : "mydesk-url-hint")" />
+                <div class="form-text" id="mydesk-url-hint">@F["Settings.MyDesk.UrlHint"]</div>
+            </div>
+
+            <div class="kf-mydesk__field">
+                <label class="form-label" for="mydesk-label">@F["Settings.MyDesk.Name"]</label>
+                <input type="text" id="mydesk-label" class="form-control kf-mydesk__input @(_labelInvalid ? "is-invalid" : "")"
+                       @ref="_labelInput" @bind="_label" @bind:event="oninput"
+                       maxlength="40" autocomplete="off" spellcheck="false"
+                       disabled="@_busy" aria-busy="@(_busy ? "true" : null)"
+                       aria-invalid="@(_labelInvalid ? "true" : null)"
+                       aria-describedby="@(_labelInvalid ? "mydesk-label-hint mydesk-status" : "mydesk-label-hint")" />
+                <div class="form-text" id="mydesk-label-hint">@F["Settings.MyDesk.NameHint"]</div>
+            </div>
+
+            <button type="submit" id="mydesk-save" class="btn btn-primary kf-mydesk__save" @ref="_saveButton"
+                    disabled="@_busy" aria-busy="@(_busy ? "true" : null)">@F["Settings.MyDesk.Save"]</button>
+        </form>
+    }
+
     <div class="form-text" id="mydesk-hint">@F["Settings.MyDesk.Hint"]</div>
 
     @* Always mounted, so that what is added later is announced. *@
-    <div role="status" aria-live="polite" class="kf-mydesk__status @(_failed ? "text-danger" : "text-success")">@_message</div>
+    <div id="mydesk-status" role="status" aria-live="polite" class="kf-mydesk__status @(_failed ? "text-danger" : "text-success")">@_message</div>
 </section>
 
 @code {
+    /// <summary>Value of the list entry "Mon lien YouTube". A code the catalogue can never hold: the server reserves it
+    /// (the Web project does not reference the Domain, so the literal is repeated here).</summary>
+    private const string CustomChoice = "custom";
+
     private static readonly string[] Categories = ["Lofi", "JazzBlues", "Classical", "RelaxFocus"];
+
+    private enum Field { None, Select, Url, Label, Save }
 
     [Parameter, EditorRequired] public CommunityMembershipDto Membership { get; set; } = default!;
 
     private ElementReference _select;
+    private ElementReference _urlInput;
+    private ElementReference _labelInput;
+    private ElementReference _saveButton;
     private IReadOnlyList<AmbianceDto>? _catalogue;
+
+    /// <summary>What the list shows: "" (Aucune), a catalogue code or <see cref="CustomChoice"/>.</summary>
     private string _selected = "";
-    private string _savedCode = "";
-    private string? _lastMembershipCode;
+
+    /// <summary>What is really stored, in the same terms.</summary>
+    private string _savedChoice = "";
+
+    private string _url = "";
+    private string _label = "";
+    private (string? Code, string? Url, string? Label)? _lastMembershipKey;
     private bool _busy;
     private bool _failed;
+    private bool _urlInvalid;
+    private bool _labelInvalid;
     private string? _message;
-    private bool _refocus;
+    private Field _refocus;
 
     private IEnumerable<(string Label, IEnumerable<AmbianceDto> Items)> Groups =>
         Categories
@@ -58,35 +111,63 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // An unreadable catalogue is treated as an empty one: only "Aucune" is offered.
+        // An unreadable catalogue is treated as an empty one: only "Aucune" and "Mon lien YouTube" are offered.
         _catalogue = await Community.GetAmbiancesAsync() ?? [];
         Sync();
     }
 
     protected override void OnParametersSet()
     {
-        if (_catalogue is not null && Membership.AmbianceCode != _lastMembershipCode)
+        // Only a change of the stored ambiance resets the form: what is being typed survives an unrelated refresh.
+        if (_catalogue is not null && KeyOf(Membership) != _lastMembershipKey)
             Sync();
     }
 
-    /// <summary>A stored code the catalogue no longer holds shows as "Aucune".</summary>
+    private static (string?, string?, string?) KeyOf(CommunityMembershipDto m) =>
+        (m.AmbianceCode, m.CustomAmbianceUrl, m.CustomAmbianceLabel);
+
+    /// <summary>A link of one's own opens the list on "Mon lien YouTube", fields filled. A stored code the catalogue no
+    /// longer holds shows as "Aucune".</summary>
     private void Sync()
     {
-        _lastMembershipCode = Membership.AmbianceCode;
-        var code = Membership.AmbianceCode;
-        _savedCode = code is not null && _catalogue!.Any(a => a.Code == code) ? code : "";
-        _selected = _savedCode;
+        _lastMembershipKey = KeyOf(Membership);
+        _urlInvalid = false;
+        _labelInvalid = false;
+
+        if (!string.IsNullOrEmpty(Membership.CustomAmbianceUrl))
+        {
+            _savedChoice = CustomChoice;
+            _url = Membership.CustomAmbianceUrl;
+            _label = Membership.CustomAmbianceLabel ?? "";
+        }
+        else
+        {
+            var code = Membership.AmbianceCode;
+            _savedChoice = code is not null && _catalogue!.Any(a => a.Code == code) ? code : "";
+            _url = "";
+            _label = "";
+        }
+
+        _selected = _savedChoice;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // The select was disabled during the request and lost the focus.
-        if (_refocus && !_busy)
+        // The control that had the focus was disabled during the request and lost it.
+        if (_refocus != Field.None && !_busy)
         {
-            _refocus = false;
+            var target = _refocus;
+            _refocus = Field.None;
             try
             {
-                await _select.FocusAsync();
+                var element = target switch
+                {
+                    Field.Url => _urlInput,
+                    Field.Label => _labelInput,
+                    Field.Save => _saveButton,
+                    _ => _select
+                };
+                await element.FocusAsync();
             }
             catch (Exception ex) when (ex is InvalidOperationException or JSException)
             {
@@ -98,29 +179,91 @@
     private async Task ChangeAsync(string? value)
     {
         if (_busy) return;
-        var code = value ?? "";
-        if (code == _savedCode) return;
-
-        _selected = code;
-        _busy = true;
+        var choice = value ?? "";
+        _selected = choice;
         _message = null;
         _failed = false;
+        _urlInvalid = false;
+        _labelInvalid = false;
 
-        var saved = await Community.SetAmbianceAsync(code.Length == 0 ? null : code);
+        // "Mon lien YouTube" only opens the fields; and going back to what is stored changes nothing.
+        if (choice == CustomChoice || choice == _savedChoice) return;
+
+        _busy = true;
+        var saved = await Community.SetAmbianceAsync(choice.Length == 0 ? null : choice);
         _busy = false;
-        _refocus = true;
+        _refocus = Field.Select;
 
         if (saved)
         {
-            _savedCode = code;
+            // The server drops a link of one's own when a catalogue entry is chosen: the fields are emptied too.
+            _savedChoice = choice;
+            _url = "";
+            _label = "";
             _message = F["Settings.MyDesk.Saved"];
         }
         else
         {
             // Back to what is really stored.
-            _selected = _savedCode;
+            _selected = _savedChoice;
             _failed = true;
             _message = F["Settings.MyDesk.Error"];
         }
+    }
+
+    private async Task SaveLinkAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _message = null;
+        _failed = false;
+        _urlInvalid = false;
+        _labelInvalid = false;
+
+        var outcome = await Community.SetCustomAmbianceAsync(_url.Trim(), string.IsNullOrWhiteSpace(_label) ? null : _label);
+        if (outcome == CustomAmbianceOutcome.Saved)
+        {
+            _savedChoice = CustomChoice;
+
+            // The server rewrites the address (no tracking parameters, canonical form): read it again and show it.
+            var stored = await Community.GetMembershipAsync();
+            if (!string.IsNullOrEmpty(stored?.CustomAmbianceUrl))
+            {
+                _url = stored.CustomAmbianceUrl;
+                _label = stored.CustomAmbianceLabel ?? "";
+            }
+        }
+
+        _busy = false;
+
+        switch (outcome)
+        {
+            case CustomAmbianceOutcome.Saved:
+                _message = F["Settings.MyDesk.Saved"];
+                _refocus = Field.Save;
+                break;
+            case CustomAmbianceOutcome.InvalidUrl:
+                Fail(F["Settings.MyDesk.InvalidUrl"], Field.Url);
+                _urlInvalid = true;
+                break;
+            case CustomAmbianceOutcome.LabelTooLong:
+                Fail(F["Settings.MyDesk.LabelTooLong"], Field.Label);
+                _labelInvalid = true;
+                break;
+            case CustomAmbianceOutcome.InvalidLabel:
+                Fail(F["Settings.MyDesk.InvalidLabel"], Field.Label);
+                _labelInvalid = true;
+                break;
+            default:
+                Fail(F["Settings.MyDesk.Error"], Field.Save);
+                break;
+        }
+    }
+
+    private void Fail(string message, Field refocus)
+    {
+        _failed = true;
+        _message = message;
+        _refocus = refocus;
     }
 }
