@@ -8,7 +8,7 @@ namespace KairuFocus.Domain.Community;
 public sealed record OpenSpaceDesk(
     Guid RootSessionId,
     IReadOnlyList<SprintMember> Seated,
-    string? HostAmbianceCode,
+    AmbianceChoice HostAmbiance,
     DateTime EndsAtUtc,
     GroupStepType StepType,
     GroupPhase Phase,

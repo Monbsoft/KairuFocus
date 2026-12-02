@@ -36,9 +36,10 @@ public interface IOpenSprintReadRepository
     Task<OpenSpaceDesk?> GetDeskAsync(Guid rootSessionId, DateTime nowUtc, CancellationToken ct = default);
 
     /// <summary>
-    /// The ambiance code of the host of the desk <paramref name="rootSessionId"/>, whatever its state: for a group
-    /// root, the code of its host; for a solo-sprint root (a session that is not a joined step), the code of its
-    /// owner. Null when the host chose none, and for a joined step (not a root) or an unknown id.
+    /// The ambiance choice (catalogue code or own link) of the host of the desk <paramref name="rootSessionId"/>,
+    /// whatever its state: for a group root, the choice of its host; for a solo-sprint root (a session that is not
+    /// a joined step), the choice of its owner. <see cref="AmbianceChoice.None"/> when the host chose none, and for
+    /// a joined step (not a root) or an unknown id.
     /// </summary>
-    Task<string?> GetHostAmbianceCodeAsync(Guid rootSessionId, CancellationToken ct = default);
+    Task<AmbianceChoice> GetHostAmbianceAsync(Guid rootSessionId, CancellationToken ct = default);
 }

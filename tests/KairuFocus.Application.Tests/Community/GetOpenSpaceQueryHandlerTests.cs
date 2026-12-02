@@ -57,11 +57,12 @@ public sealed class GetOpenSpaceQueryHandlerTests
         string? hostAmbianceCode = null,
         bool closed = false,
         GroupStepType stepType = GroupStepType.Sprint,
-        GroupPhase phase = GroupPhase.Running) =>
+        GroupPhase phase = GroupPhase.Running,
+        CustomAmbiance? hostLink = null) =>
         new(
             rootId,
             seated,
-            hostAmbianceCode,
+            new AmbianceChoice(hostLink is null ? hostAmbianceCode : null, hostLink),
             // A waiting group shows the end of its last step, already past.
             phase == GroupPhase.WaitingForHost ? NowUtc.AddMinutes(-2) : NowUtc.AddMinutes(10),
             stepType,
@@ -386,6 +387,33 @@ public sealed class GetOpenSpaceQueryHandlerTests
         var desk = Assert.Single((await QueryAsync()).Desks);
 
         Assert.Null(desk.Ambiance);
+    }
+
+    [Fact]
+    public async Task Should_ShowHostLink_When_HostChoseCustomAmbiance()
+    {
+        GivenViewerMember();
+        var link = CustomAmbiance.Create("https://youtu.be/rFZHOHl-L8A", "Ma radio").Value;
+        _openSprints.SeedDesk(Desk(Guid.NewGuid(), Members("lea_dev"), hostLink: link));
+
+        var desk = Assert.Single((await QueryAsync()).Desks);
+
+        Assert.Equal(
+            new AmbianceViewModel("custom", "Ma radio", "Custom", "https://www.youtube.com/watch?v=rFZHOHl-L8A"),
+            desk.Ambiance);
+    }
+
+    [Fact]
+    public async Task Should_ShowEmptyLabel_When_HostLinkHasNoName()
+    {
+        GivenViewerMember();
+        var link = CustomAmbiance.Create("https://youtu.be/rFZHOHl-L8A", null).Value;
+        _openSprints.SeedDesk(Desk(Guid.NewGuid(), Members("lea_dev"), hostLink: link));
+
+        var desk = Assert.Single((await QueryAsync()).Desks);
+
+        Assert.Equal("", desk.Ambiance?.Label);
+        Assert.Equal("custom", desk.Ambiance?.Code);
     }
 
     // ── Connected ─────────────────────────────────────────────────────────

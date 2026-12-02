@@ -259,7 +259,7 @@ public sealed class GetCurrentSessionQueryHandlerTests
         _profiles.Seed(Visitor, VisitorName, ambianceCode: "test2");
         var group = GivenGroupAsParticipant(endedMinutesAgo: -10);
         GivenJoinedSession(group.Id);
-        _openSprints.SeedHostAmbiance(group.Id, "test1");
+        _openSprints.SeedHostAmbiance(group.Id, new AmbianceChoice("test1", null));
 
         var result = await _sut.Handle(new GetCurrentSessionQuery());
 
@@ -287,7 +287,7 @@ public sealed class GetCurrentSessionQueryHandlerTests
         _profiles.Seed(Visitor, VisitorName, ambianceCode: "test2");
         var group = GivenGroupAsParticipant(endedMinutesAgo: -10);
         GivenJoinedSession(group.Id);
-        _openSprints.SeedHostAmbiance(group.Id, null);
+        _openSprints.SeedHostAmbiance(group.Id, AmbianceChoice.None);
 
         var result = await _sut.Handle(new GetCurrentSessionQuery());
 
@@ -312,12 +312,46 @@ public sealed class GetCurrentSessionQueryHandlerTests
     {
         _profiles.Seed(Visitor, VisitorName, ambianceCode: "test1");
         var group = GivenGroupAsHost(endedMinutesAgo: -10);
-        _openSprints.SeedHostAmbiance(group.Id, "test1");
+        _openSprints.SeedHostAmbiance(group.Id, new AmbianceChoice("test1", null));
 
         var result = await _sut.Handle(new GetCurrentSessionQuery());
 
         Assert.NotNull(result);
         Assert.Equal("Host", result.Role);
         Assert.Equal("test1", result.Ambiance?.Code);
+    }
+
+    [Fact]
+    public async Task Should_ReturnOwnLink_When_ViewerHostsSoloOpenSprint()
+    {
+        var link = CustomAmbiance.Create("https://youtu.be/rFZHOHl-L8A", "Ma radio").Value;
+        _profiles.Seed(Visitor, VisitorName, customAmbiance: link);
+        GivenActiveSession(PomodoroSessionType.Sprint, 25);
+
+        var result = await _sut.Handle(new GetCurrentSessionQuery());
+
+        Assert.NotNull(result);
+        Assert.False(result.IsGroup);
+        Assert.Equal(
+            new AmbianceViewModel("custom", "Ma radio", "Custom", "https://www.youtube.com/watch?v=rFZHOHl-L8A"),
+            result.Ambiance);
+    }
+
+    [Fact]
+    public async Task Should_ReturnHostLink_When_ViewerSitsAtGroup()
+    {
+        // The visitor's own choice does not apply in someone else's group.
+        _profiles.Seed(Visitor, VisitorName, ambianceCode: "test2");
+        var group = GivenGroupAsParticipant(endedMinutesAgo: -10);
+        GivenJoinedSession(group.Id);
+        var link = CustomAmbiance.Create("https://youtu.be/rFZHOHl-L8A", "Ma radio").Value;
+        _openSprints.SeedHostAmbiance(group.Id, new AmbianceChoice(null, link));
+
+        var result = await _sut.Handle(new GetCurrentSessionQuery());
+
+        Assert.NotNull(result);
+        Assert.True(result.IsGroup);
+        Assert.Equal("custom", result.Ambiance?.Code);
+        Assert.Equal("https://www.youtube.com/watch?v=rFZHOHl-L8A", result.Ambiance?.Url);
     }
 }

@@ -24,6 +24,9 @@ public sealed class OpenSpaceDeskReadTests
         new Ambiance(Jazz, "Cafe Jazz", AmbianceCategory.JazzBlues, AmbianceCatalogue.YouTubeVideoPrefix + "jazz"),
     ]);
 
+    private static readonly CustomAmbiance HostLink = CustomAmbiance.Create("https://youtu.be/rFZHOHl-L8A", "Ma radio").Value;
+    private static readonly CustomAmbiance OtherLink = CustomAmbiance.Restore(CustomAmbianceKind.Playlist, "PL1234567890", null);
+
     private readonly InMemoryDatabase _database = new();
     private readonly UserId _lea = UserId.New();
     private readonly UserId _tom = UserId.New();
@@ -124,8 +127,39 @@ public sealed class OpenSpaceDeskReadTests
 
         var desks = await QueryAsync(r => r.GetDesksAsync(Now, MaxDesks));
 
-        Assert.Equal(Lofi, desks.Single(d => d.RootSessionId == group.Id).HostAmbianceCode);
-        Assert.Null(desks.Single(d => d.RootSessionId == solo.Id.Value).HostAmbianceCode);
+        Assert.Equal(new AmbianceChoice(Lofi, null), desks.Single(d => d.RootSessionId == group.Id).HostAmbiance);
+        Assert.Equal(AmbianceChoice.None, desks.Single(d => d.RootSessionId == solo.Id.Value).HostAmbiance);
+    }
+
+    [Fact]
+    public async Task Should_CarryHostCustomAmbiance_When_HostChoseALink()
+    {
+        var group = Group(_lea, Now.AddMinutes(-5), Now.AddMinutes(20), _tom);
+        // tom, seated at lea's desk, has a link of his own: the desk carries the host's.
+        await SeedAsync([group], leaAmbiance: null, leaLink: HostLink, tomLink: OtherLink);
+
+        var desk = Assert.Single(await QueryAsync(r => r.GetDesksAsync(Now, MaxDesks)));
+
+        Assert.Equal(
+            new AmbianceChoice(null, CustomAmbiance.Restore(CustomAmbianceKind.Video, "rFZHOHl-L8A", "Ma radio")),
+            desk.HostAmbiance);
+    }
+
+    [Fact]
+    public async Task Should_CarryCatalogueAmbiance_When_HostLeftLinkForCatalogue()
+    {
+        var group = Group(_lea, Now.AddMinutes(-5), Now.AddMinutes(20), _tom);
+        await SeedAsync([group], leaAmbiance: null, leaLink: HostLink);
+        await using (var context = _database.CreateContext())
+        {
+            var lea = await context.MemberProfiles.FindAsync(_lea);
+            Assert.True(lea!.ChooseAmbiance(Lofi, Catalogue).IsSuccess);
+            await context.SaveChangesAsync();
+        }
+
+        var desk = Assert.Single(await QueryAsync(r => r.GetDesksAsync(Now, MaxDesks)));
+
+        Assert.Equal(new AmbianceChoice(Lofi, null), desk.HostAmbiance);
     }
 
     [Fact]
@@ -153,12 +187,12 @@ public sealed class OpenSpaceDeskReadTests
 
         Assert.NotNull(ofGroup);
         Assert.Equal(
-            new OpenSpaceDesk(group.Id, ofGroup.Seated, Lofi, Now.AddMinutes(20), GroupStepType.Sprint, GroupPhase.Running, IsClosedToJoin: true),
+            new OpenSpaceDesk(group.Id, ofGroup.Seated, new AmbianceChoice(Lofi, null), Now.AddMinutes(20), GroupStepType.Sprint, GroupPhase.Running, IsClosedToJoin: true),
             ofGroup);
         Assert.Equal(["lea_dev", "tomtom"], ofGroup.Seated.Select(m => m.Name.Value));
         Assert.NotNull(ofSolo);
         Assert.Equal(
-            new OpenSpaceDesk(solo.Id.Value, ofSolo.Seated, Jazz, Now.AddMinutes(20), GroupStepType.Sprint, GroupPhase.Running, IsClosedToJoin: true),
+            new OpenSpaceDesk(solo.Id.Value, ofSolo.Seated, new AmbianceChoice(Jazz, null), Now.AddMinutes(20), GroupStepType.Sprint, GroupPhase.Running, IsClosedToJoin: true),
             ofSolo);
         Assert.Equal([new SprintMember(Name("noa_42"), null)], ofSolo.Seated);
     }
@@ -177,7 +211,7 @@ public sealed class OpenSpaceDeskReadTests
         Assert.Equal(GroupStepType.ShortBreak, desk.StepType);
         Assert.Equal(GroupPhase.Running, desk.Phase);
         Assert.False(desk.IsClosedToJoin);
-        Assert.Null(desk.HostAmbianceCode);
+        Assert.Equal(AmbianceChoice.None, desk.HostAmbiance);
     }
 
     [Fact]
@@ -227,7 +261,7 @@ public sealed class OpenSpaceDeskReadTests
         var group = Group(_lea, Now.AddMinutes(-5), Now.AddMinutes(20), _tom);
         await SeedAsync([group], leaAmbiance: Lofi, tomAmbiance: Jazz);
 
-        Assert.Equal(Lofi, await QueryAsync(r => r.GetHostAmbianceCodeAsync(group.Id)));
+        Assert.Equal(new AmbianceChoice(Lofi, null), await QueryAsync(r => r.GetHostAmbianceAsync(group.Id)));
     }
 
     [Fact]
@@ -236,7 +270,18 @@ public sealed class OpenSpaceDeskReadTests
         var solo = Sprint(_tom, Now.AddMinutes(-5), plannedMinutes: 25);
         await SeedAsync([solo], leaAmbiance: Lofi, tomAmbiance: Jazz);
 
-        Assert.Equal(Jazz, await QueryAsync(r => r.GetHostAmbianceCodeAsync(solo.Id.Value)));
+        Assert.Equal(new AmbianceChoice(Jazz, null), await QueryAsync(r => r.GetHostAmbianceAsync(solo.Id.Value)));
+    }
+
+    [Fact]
+    public async Task Should_ReturnHostCustomAmbiance_When_RootIsSoloSprint()
+    {
+        var solo = Sprint(_tom, Now.AddMinutes(-5), plannedMinutes: 25);
+        await SeedAsync([solo], leaAmbiance: Lofi, tomAmbiance: null, tomLink: OtherLink);
+
+        Assert.Equal(
+            new AmbianceChoice(null, CustomAmbiance.Restore(CustomAmbianceKind.Playlist, "PL1234567890", null)),
+            await QueryAsync(r => r.GetHostAmbianceAsync(solo.Id.Value)));
     }
 
     [Fact]
@@ -247,15 +292,15 @@ public sealed class OpenSpaceDeskReadTests
         var joined = Joined(_tom, PomodoroSessionId.New(), Now.AddMinutes(20), Now.AddMinutes(-3));
         await SeedAsync([solo, joined], leaAmbiance: null, tomAmbiance: Jazz);
 
-        Assert.Null(await QueryAsync(r => r.GetHostAmbianceCodeAsync(Guid.NewGuid())));
-        Assert.Null(await QueryAsync(r => r.GetHostAmbianceCodeAsync(joined.Id.Value)));
+        Assert.Equal(AmbianceChoice.None, await QueryAsync(r => r.GetHostAmbianceAsync(Guid.NewGuid())));
+        Assert.Equal(AmbianceChoice.None, await QueryAsync(r => r.GetHostAmbianceAsync(joined.Id.Value)));
         await using (var context = _database.CreateContext())
         {
             var tom = await context.MemberProfiles.FindAsync(_tom);
             Assert.True(tom!.ChooseAmbiance(null, Catalogue).IsSuccess);
             await context.SaveChangesAsync();
         }
-        Assert.Null(await QueryAsync(r => r.GetHostAmbianceCodeAsync(solo.Id.Value)));
+        Assert.Equal(AmbianceChoice.None, await QueryAsync(r => r.GetHostAmbianceAsync(solo.Id.Value)));
     }
 
     // --- Helpers --------------------------------------------------------------------------------
@@ -288,15 +333,25 @@ public sealed class OpenSpaceDeskReadTests
 
     private Task SeedAsync(params object[] entities) => SeedAsync(entities, leaAmbiance: null);
 
-    private Task SeedAsync(object[] entities, string? leaAmbiance, string? tomAmbiance = null) =>
+    private Task SeedAsync(
+        object[] entities,
+        string? leaAmbiance,
+        string? tomAmbiance = null,
+        CustomAmbiance? leaLink = null,
+        CustomAmbiance? tomLink = null) =>
         _database.SeedAsync(
         [
-            Profile(_lea, "lea_dev", "https://avatars.githubusercontent.com/u/1", leaAmbiance),
-            Profile(_tom, "tomtom", ambianceCode: tomAmbiance),
+            Profile(_lea, "lea_dev", "https://avatars.githubusercontent.com/u/1", leaAmbiance, leaLink),
+            Profile(_tom, "tomtom", ambianceCode: tomAmbiance, customAmbiance: tomLink),
             .. entities,
         ]);
 
-    private static MemberProfile Profile(UserId userId, string name, string? avatarUrl = null, string? ambianceCode = null)
+    private static MemberProfile Profile(
+        UserId userId,
+        string name,
+        string? avatarUrl = null,
+        string? ambianceCode = null,
+        CustomAmbiance? customAmbiance = null)
     {
         var profile = MemberProfile.Join(
             userId,
@@ -305,6 +360,8 @@ public sealed class OpenSpaceDeskReadTests
             avatarUrl,
             new DateTime(2026, 10, 1, 9, 0, 0, DateTimeKind.Utc));
         Assert.True(profile.ChooseAmbiance(ambianceCode, Catalogue).IsSuccess);
+        if (customAmbiance is not null)
+            profile.ChooseCustomAmbiance(customAmbiance);
         return profile;
     }
 

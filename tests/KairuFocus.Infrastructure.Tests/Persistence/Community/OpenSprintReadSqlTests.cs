@@ -18,17 +18,17 @@ public sealed class OpenSprintReadSqlTests
     private const string GroupMembers = nameof(IOpenSprintReadRepository.GetGroupMembersAsync);
     private const string Desks = nameof(IOpenSprintReadRepository.GetDesksAsync);
     private const string Desk = nameof(IOpenSprintReadRepository.GetDeskAsync);
-    private const string HostAmbiance = nameof(IOpenSprintReadRepository.GetHostAmbianceCodeAsync);
+    private const string HostAmbiance = nameof(IOpenSprintReadRepository.GetHostAmbianceAsync);
 
     private static readonly DateTime Now = new(2026, 11, 8, 14, 0, 0, DateTimeKind.Utc);
     private static readonly Guid Root = Guid.Parse("5f0c1a52-8d3e-4b7a-9c61-2e4d8f0b7a13");
 
     private static readonly string[] IdentifierColumns = ["OwnerId", "HostId", "UserId"];
 
-    // Columns a cross-user read may return: session and step columns, closure, public name, avatar and ambiance,
-    // counts.
+    // Columns a cross-user read may return: session and step columns, closure, public name, avatar and ambiance (the
+    // catalogue code or the member's own link: kind, identifier, name), counts.
     private static readonly Regex AllowedProjection = new(
-        @"^(TOP\([@\w]+\) )?(\[\w+\]\.\[(Id|StartedAt|PlannedDurationMinutes|CurrentStepType|CurrentStepEndsAtUtc|GroupSessionId|JoinedAtUtc|IsClosedToJoin|ProfileName|AvatarUrl|AmbianceCode)\]|COUNT\(\*\))( AS \[\w+\])?$",
+        @"^(TOP\([@\w]+\) )?(\[\w+\]\.\[(Id|StartedAt|PlannedDurationMinutes|CurrentStepType|CurrentStepEndsAtUtc|GroupSessionId|JoinedAtUtc|IsClosedToJoin|ProfileName|AvatarUrl|AmbianceCode|CustomAmbianceKind|CustomAmbianceYouTubeId|CustomAmbianceLabel)\]|COUNT\(\*\))( AS \[\w+\])?$",
         RegexOptions.CultureInvariant);
 
     [Theory]
@@ -204,7 +204,7 @@ public sealed class OpenSprintReadSqlTests
                 GroupMembers => repository.GetGroupMembersAsync(Guid.NewGuid()),
                 Desks => repository.GetDesksAsync(Now, 10),
                 Desk => repository.GetDeskAsync(Root, Now),
-                HostAmbiance => repository.GetHostAmbianceCodeAsync(Root),
+                HostAmbiance => repository.GetHostAmbianceAsync(Root),
                 _ => throw new ArgumentOutOfRangeException(nameof(method), method, null),
             };
         });

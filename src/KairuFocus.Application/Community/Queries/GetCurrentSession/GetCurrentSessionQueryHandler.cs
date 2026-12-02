@@ -76,7 +76,7 @@ public sealed class GetCurrentSessionQueryHandler : IQueryHandler<GetCurrentSess
             }
         }
 
-        return DescribeSoloOpenSprint(active, profile.AmbianceCode);
+        return DescribeSoloOpenSprint(active, profile.Ambiance);
     }
 
     private async Task<GetCurrentSessionResult> DescribeGroupAsync(
@@ -94,7 +94,7 @@ public sealed class GetCurrentSessionQueryHandler : IQueryHandler<GetCurrentSess
             .ToList();
 
         // The ambiance of the group is its host's, whoever reads it.
-        var hostAmbianceCode = await _openSprintRepository.GetHostAmbianceCodeAsync(group.Id, cancellationToken);
+        var hostAmbiance = await _openSprintRepository.GetHostAmbianceAsync(group.Id, cancellationToken);
 
         return new GetCurrentSessionResult(
             IsGroup: true,
@@ -110,11 +110,11 @@ public sealed class GetCurrentSessionQueryHandler : IQueryHandler<GetCurrentSess
             EndReason: state.EndReason?.ToString(),
             Others: others,
             IsClosedToJoin: group.IsClosedToJoin,
-            Ambiance: AmbianceViewModel.Resolve(hostAmbianceCode, _catalogue));
+            Ambiance: AmbianceViewModel.Resolve(hostAmbiance, _catalogue));
     }
 
-    /// <param name="ownAmbianceCode">The viewer hosts their solo open sprint: the ambiance is their own.</param>
-    private GetCurrentSessionResult? DescribeSoloOpenSprint(PomodoroSession? active, string? ownAmbianceCode)
+    /// <param name="ownAmbiance">The viewer hosts their solo open sprint: the ambiance is their own.</param>
+    private GetCurrentSessionResult? DescribeSoloOpenSprint(PomodoroSession? active, AmbianceChoice ownAmbiance)
     {
         if (active is not { SessionType: PomodoroSessionType.Sprint, PlannedDurationMinutes: > 0, SharedSprintId: null }
             || active.ScheduledEndAt is not { } endsAt)
@@ -132,7 +132,7 @@ public sealed class GetCurrentSessionQueryHandler : IQueryHandler<GetCurrentSess
             EndReason: null,
             Others: [],
             IsClosedToJoin: active.IsClosedToJoin,
-            Ambiance: AmbianceViewModel.Resolve(ownAmbianceCode, _catalogue));
+            Ambiance: AmbianceViewModel.Resolve(ownAmbiance, _catalogue));
     }
 
     private static DateTimeOffset AsUtc(DateTime utc) =>
