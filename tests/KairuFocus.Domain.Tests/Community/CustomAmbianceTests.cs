@@ -8,6 +8,8 @@ public sealed class CustomAmbianceTests
     // Shapes of real identifiers, not verified videos.
     private const string PL = "PLabcdefghijklmnopqrstuvwxyz012345";
     private const string UC = "UCabcdefghijklmnopqrstuv";
+    // Shape of an album playlist id (41 characters), not a verified id.
+    private const string OLAK = "OLAK5uy_abcdefghijklmnopqrstuvwxyz0123456";
     private const string ValidUrl = "https://www.youtube.com/watch?v=rFZHOHl-L8A";
 
     [Theory]
@@ -18,6 +20,8 @@ public sealed class CustomAmbianceTests
     [InlineData("https://music.youtube.com/watch?v=rFZHOHl-L8A&list=" + PL, CustomAmbianceKind.Video, "rFZHOHl-L8A", "https://www.youtube.com/watch?v=rFZHOHl-L8A")]
     [InlineData("https://WWW.YouTube.com/live/rFZHOHl-L8A/", CustomAmbianceKind.Video, "rFZHOHl-L8A", "https://www.youtube.com/watch?v=rFZHOHl-L8A")]
     [InlineData("https://www.youtube.com/playlist?list=" + PL, CustomAmbianceKind.Playlist, PL, "https://www.youtube.com/playlist?list=" + PL)]
+    [InlineData("https://www.youtube.com/playlist?list=" + OLAK, CustomAmbianceKind.Playlist, OLAK, "https://www.youtube.com/playlist?list=" + OLAK)]
+    [InlineData("https://www.youtube.com/playlist?list=UUSJ4gkVC6NrvII8umztf0Ow", CustomAmbianceKind.Playlist, "UUSJ4gkVC6NrvII8umztf0Ow", "https://www.youtube.com/playlist?list=UUSJ4gkVC6NrvII8umztf0Ow")]
     [InlineData("https://www.youtube.com/@LofiGirl/live", CustomAmbianceKind.ChannelLive, "@LofiGirl", "https://www.youtube.com/@LofiGirl/live")]
     [InlineData("https://www.youtube.com/channel/" + UC + "/live", CustomAmbianceKind.ChannelLive, UC, "https://www.youtube.com/channel/" + UC + "/live")]
     public void Should_ParseLink_When_AddressIsAccepted(string url, CustomAmbianceKind kind, string id, string shown)
