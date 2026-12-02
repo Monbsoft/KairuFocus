@@ -98,6 +98,51 @@ public sealed class CustomAmbianceTests
     }
 
     [Theory]
+    [InlineData("ㅤ")]
+    [InlineData("ᅟ")]
+    [InlineData("ᅠ")]
+    [InlineData("ﾠ")]
+    [InlineData("⠀")]
+    [InlineData("͏")]
+    [InlineData("aㅤb")]
+    [InlineData("aᅟb")]
+    [InlineData("aᅠb")]
+    [InlineData("aﾠb")]
+    [InlineData("a⠀b")]
+    [InlineData("a͏b")]
+    public void Should_FailInvalidAmbianceLabel_When_LabelHasBlankFillerCharacter(string label)
+    {
+        var result = CustomAmbiance.Create(ValidUrl, label);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(CommunityErrors.Community.InvalidAmbianceLabel, result.Error);
+    }
+
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(1, false)]
+    [InlineData(CustomAmbiance.MaxYouTubeIdLength, true)]
+    [InlineData(CustomAmbiance.MaxYouTubeIdLength + 1, false)]
+    public void Should_EnforcePlaylistIdLength_When_PlaylistIdIsAtTheBounds(int length, bool accepted)
+    {
+        var id = new string('a', length);
+
+        var result = CustomAmbiance.Create("https://www.youtube.com/playlist?list=" + id, null);
+
+        if (accepted)
+        {
+            Assert.True(result.IsSuccess);
+            Assert.Equal(CustomAmbianceKind.Playlist, result.Value.Kind);
+            Assert.Equal(id, result.Value.YouTubeId);
+        }
+        else
+        {
+            Assert.True(result.IsFailure);
+            Assert.Equal(CommunityErrors.Community.InvalidYouTubeUrl, result.Error);
+        }
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]

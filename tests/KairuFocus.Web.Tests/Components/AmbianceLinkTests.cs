@@ -27,6 +27,7 @@ public sealed class AmbianceLinkTests
         Assert.Contains("Vidéo YouTube", link.GetAttribute("aria-label"));
         Assert.Contains("nora", link.GetAttribute("aria-label"));
         Assert.Equal(Address, link.GetAttribute("href"));
+        Assert.Equal("Vidéo YouTube", link.GetAttribute("title"));
         Assert.Equal("_blank", link.GetAttribute("target"));
         Assert.Equal("noopener noreferrer", link.GetAttribute("rel"));
     }
@@ -58,6 +59,7 @@ public sealed class AmbianceLinkTests
         var link = cut.Find("a.kf-ambiance__link");
         Assert.Equal("Ma radio", cut.Find(".kf-ambiance__name").TextContent.Trim());
         Assert.Contains("Ma radio", link.GetAttribute("aria-label"));
+        Assert.Equal("Ma radio", link.GetAttribute("title"));
         Assert.DoesNotContain("Vidéo YouTube", link.GetAttribute("aria-label"));
         Assert.DoesNotContain("Vidéo YouTube", cut.Markup);
     }

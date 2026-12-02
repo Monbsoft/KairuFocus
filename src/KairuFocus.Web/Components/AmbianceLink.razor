@@ -11,7 +11,7 @@
     <span class="kf-ambiance__label">@F["Ambiance.Label"]</span>
     @if (SafeUrl is { } url)
     {
-        <a class="kf-ambiance__link" href="@url" target="_blank" rel="noopener noreferrer"
+        <a class="kf-ambiance__link" href="@url" target="_blank" rel="noopener noreferrer" title="@Name"
            aria-label="@F.Format("Ambiance.Aria", HostName, Name)">
             <span class="kf-ambiance__name">@Name</span><span class="kf-ambiance__arrow" aria-hidden="true">↗</span>
         </a>

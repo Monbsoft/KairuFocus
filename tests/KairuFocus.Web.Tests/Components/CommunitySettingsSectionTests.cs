@@ -276,6 +276,38 @@ public sealed class CommunitySettingsSectionTests
         Assert.Equal("Ma radio", cut.Find("input#mydesk-label").GetAttribute("value"));
     }
 
+    [Fact]
+    public async Task Should_SaveCatalogueCodeAndHideLinkFields_When_MemberLeavesSavedLinkForCatalogueEntry()
+    {
+        UseFrenchCulture();
+
+        var handler = new RoutingHandler(new Dictionary<string, object>
+        {
+            [MembershipPath] = Member(customUrl: "https://www.youtube.com/watch?v=rFZHOHl-L8A", customLabel: "Ma radio"),
+            [AmbiancesPath] = Catalogue,
+        })
+        {
+            // What the server returns once a catalogue entry is chosen: the saved link is gone.
+            MembershipAfterPut = Member() with { AmbianceCode = "lofi-a" },
+        };
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
+        await using var context = CreateContext(http);
+
+        var cut = context.Render<CommunitySettingsSection>();
+        await WaitForListAsync(cut);
+        Assert.NotNull(cut.Find("input#mydesk-url"));
+
+        cut.Find("select#mydesk-ambiance").Change("lofi-a");
+
+        await cut.WaitForAssertionAsync(() =>
+            Assert.Equal("Ambiance enregistrée.", cut.Find("div.kf-mydesk__status").TextContent.Trim()), TimeSpan.FromSeconds(5));
+
+        var body = Assert.Single(handler.PutBodies);
+        Assert.Equal("""{"code":"lofi-a"}""", body);
+        Assert.Empty(cut.FindAll("input#mydesk-url"));
+        Assert.Empty(cut.FindAll("input#mydesk-label"));
+    }
+
     private static readonly AmbianceDto[] Catalogue =
     [
         new AmbianceDto("lofi-a", "Lofi A", "Lofi", "https://example.test/lofi-a"),

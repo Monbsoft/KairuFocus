@@ -19,6 +19,10 @@ public sealed record CustomAmbiance
 
     private const int ZeroWidthJoiner = 0x200D;
 
+    // Characters that render empty although they are letters, symbols or marks (not Cc/Cf/Zl/Zp/Co/Cn):
+    // Hangul fillers (U+115F, U+1160, U+3164, U+FFA0), braille blank (U+2800), combining grapheme joiner (U+034F).
+    private static readonly int[] BlankFillers = [0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800, 0x034F];
+
     public CustomAmbianceKind Kind { get; }
     public string YouTubeId { get; }
     public string? Label { get; }
@@ -59,7 +63,7 @@ public sealed record CustomAmbiance
         new(kind, youTubeId, label);
 
     // Invalid UTF-16 (lone surrogate) or a control, format (except the zero-width joiner, needed by
-    // composed emoji), line/paragraph separator, private-use or unassigned character.
+    // composed emoji), line/paragraph separator, private-use or unassigned character, or a blank filler.
     private static bool HasHiddenCharacter(string label)
     {
         var rest = label.AsSpan();
@@ -68,7 +72,7 @@ public sealed record CustomAmbiance
             if (Rune.DecodeFromUtf16(rest, out var rune, out var consumed) != System.Buffers.OperationStatus.Done)
                 return true;
 
-            var hidden = Rune.GetUnicodeCategory(rune) switch
+            var hidden = Array.IndexOf(BlankFillers, rune.Value) >= 0 || Rune.GetUnicodeCategory(rune) switch
             {
                 UnicodeCategory.Control => true,
                 UnicodeCategory.Format => rune.Value != ZeroWidthJoiner,

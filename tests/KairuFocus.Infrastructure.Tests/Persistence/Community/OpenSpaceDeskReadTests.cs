@@ -285,7 +285,7 @@ public sealed class OpenSpaceDeskReadTests
     }
 
     [Fact]
-    public async Task Should_ReturnNullAmbiance_When_RootIsUnknownOrHostChoseNone()
+    public async Task Should_ReturnNoAmbiance_When_RootIsUnknownOrHostChoseNone()
     {
         var solo = Sprint(_tom, Now.AddMinutes(-5), plannedMinutes: 25);
         // A joined step is not a root: its owner is not the host.
