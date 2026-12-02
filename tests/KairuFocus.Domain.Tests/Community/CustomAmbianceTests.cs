@@ -89,6 +89,7 @@ public sealed class CustomAmbianceTests
     [InlineData("\U0001F468\u200D\U0001F4BB Focus", "\U0001F468\u200D\U0001F4BB Focus")]
     [InlineData("\u6771\u4EAC\u306E\u591C", "\u6771\u4EAC\u306E\u591C")]
     [InlineData("e\u0301te\u0301", "\u00E9t\u00E9")]
+    [InlineData("\uD55C\uAD6D\uC5B4", "\uD55C\uAD6D\uC5B4")]
     public void Should_KeepNormalizedLabel_When_LabelIsValid(string label, string expected)
     {
         var result = CustomAmbiance.Create(ValidUrl, label);
@@ -98,18 +99,18 @@ public sealed class CustomAmbianceTests
     }
 
     [Theory]
-    [InlineData("ㅤ")]
-    [InlineData("ᅟ")]
-    [InlineData("ᅠ")]
-    [InlineData("ﾠ")]
-    [InlineData("⠀")]
-    [InlineData("͏")]
-    [InlineData("aㅤb")]
-    [InlineData("aᅟb")]
-    [InlineData("aᅠb")]
-    [InlineData("aﾠb")]
-    [InlineData("a⠀b")]
-    [InlineData("a͏b")]
+    [InlineData("\u3164")]
+    [InlineData("\u115F")]
+    [InlineData("\u1160")]
+    [InlineData("\uFFA0")]
+    [InlineData("\u2800")]
+    [InlineData("\u034F")]
+    [InlineData("a\u3164b")]
+    [InlineData("a\u115Fb")]
+    [InlineData("a\u1160b")]
+    [InlineData("a\uFFA0b")]
+    [InlineData("a\u2800b")]
+    [InlineData("a\u034Fb")]
     public void Should_FailInvalidAmbianceLabel_When_LabelHasBlankFillerCharacter(string label)
     {
         var result = CustomAmbiance.Create(ValidUrl, label);
