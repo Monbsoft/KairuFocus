@@ -6,6 +6,7 @@ using KairuFocus.Api.Tests.Auth;
 using KairuFocus.Api.Tests.Gamification;
 using KairuFocus.Application.Community.Commands.ChangeProfileName;
 using KairuFocus.Application.Community.Commands.ChooseAmbiance;
+using KairuFocus.Application.Community.Commands.ChooseCustomAmbiance;
 using KairuFocus.Application.Community.Commands.ConsentToPresence;
 using KairuFocus.Application.Community.Commands.RecordPresence;
 using KairuFocus.Application.Community.Queries.GetAmbiances;
@@ -724,6 +725,83 @@ public sealed class CommunityEndpointsTests : IClassFixture<GamificationApiFixtu
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         await AssertCodeAsync("unknown-ambiance", response);
+    }
+
+    [Theory]
+    [InlineData("""{ "url": "https://youtu.be/rFZHOHl-L8A", "label": "Ma radio" }""", "Ma radio")]
+    [InlineData("""{ "code": null, "url": "https://youtu.be/rFZHOHl-L8A" }""", null)]
+    public async Task Should_Return204AndSendLink_When_CustomAmbianceIsChosen(string body, string? expectedLabel)
+    {
+        ChooseCustomAmbianceCommand? sent = null;
+        _mediator.DispatchResult = command =>
+        {
+            sent = (ChooseCustomAmbianceCommand)command;
+            return ChooseCustomAmbianceResult.Success();
+        };
+
+        var response = await PutJsonAsync(AmbianceUrl, body);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(new ChooseCustomAmbianceCommand("https://youtu.be/rFZHOHl-L8A", expectedLabel), sent);
+    }
+
+    [Fact]
+    public async Task Should_Return400InvalidAmbianceRequest_When_CodeAndUrlAreBothSent()
+    {
+        var called = false;
+        _mediator.DispatchResult = _ =>
+        {
+            called = true;
+            return ChooseAmbianceResult.Success();
+        };
+
+        var response = await PutJsonAsync(AmbianceUrl, """{ "code": "rain", "url": "https://youtu.be/x" }""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertCodeAsync("invalid-ambiance-request", response);
+        Assert.False(called);
+    }
+
+    [Theory]
+    [InlineData(CommunityErrors.Community.InvalidYouTubeUrl, "invalid-youtube-url")]
+    [InlineData(CommunityErrors.Community.AmbianceLabelTooLong, "ambiance-label-too-long")]
+    [InlineData(CommunityErrors.Community.InvalidAmbianceLabel, "invalid-ambiance-label")]
+    public async Task Should_Return400WithCode_When_CustomAmbianceIsRefused(string error, string code)
+    {
+        _mediator.DispatchResult = _ => ChooseCustomAmbianceResult.Failure(error);
+
+        var response = await PutJsonAsync(AmbianceUrl, """{ "url": "https://youtu.be/x", "label": "x" }""");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertCodeAsync(code, response);
+    }
+
+    [Fact]
+    public async Task Should_Return404NotMember_When_ChoosingLinkWithoutProfile()
+    {
+        _mediator.DispatchResult = _ => ChooseCustomAmbianceResult.Failure(CommunityErrors.Community.NotMember);
+
+        var response = await PutJsonAsync(AmbianceUrl, """{ "url": "https://youtu.be/rFZHOHl-L8A" }""");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await AssertCodeAsync("not-member", response);
+    }
+
+    [Fact]
+    public async Task Should_ReturnCustomAmbianceFields_When_MembershipRequested()
+    {
+        _mediator.SendResult = _ => SampleMembership with
+        {
+            CustomAmbianceUrl = "https://www.youtube.com/watch?v=rFZHOHl-L8A",
+            CustomAmbianceLabel = "Ma radio"
+        };
+
+        var response = await _client.GetAsync(MembershipUrl);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await ReadJsonAsync(response);
+        Assert.Equal("https://www.youtube.com/watch?v=rFZHOHl-L8A", body["customAmbianceUrl"]!.GetValue<string>());
+        Assert.Equal("Ma radio", body["customAmbianceLabel"]!.GetValue<string>());
     }
 
     [Fact]
