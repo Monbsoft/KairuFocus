@@ -20,8 +20,9 @@ public sealed record CustomAmbiance
     private const int ZeroWidthJoiner = 0x200D;
 
     // Characters that render empty although they are letters, symbols or marks (not Cc/Cf/Zl/Zp/Co/Cn):
-    // Hangul fillers (U+115F, U+1160, U+3164, U+FFA0), braille blank (U+2800), combining grapheme joiner (U+034F).
-    private static readonly int[] BlankFillers = [0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800, 0x034F];
+    // Hangul fillers (U+115F, U+1160, U+3164, U+FFA0), braille blank (U+2800), combining grapheme joiner (U+034F),
+    // object replacement character (U+FFFC), musical null notehead (U+1D159).
+    private static readonly int[] BlankFillers = [0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800, 0x034F, 0xFFFC, 0x1D159];
 
     public CustomAmbianceKind Kind { get; }
     public string YouTubeId { get; }
@@ -52,6 +53,9 @@ public sealed record CustomAmbiance
             return Result.Failure<CustomAmbiance>(DomainErrors.Community.InvalidAmbianceLabel);
 
         var cleaned = label is null ? null : Clean(label);
+        if (cleaned is not null && !HasVisibleCharacter(cleaned))
+            return Result.Failure<CustomAmbiance>(DomainErrors.Community.InvalidAmbianceLabel);
+
         if (cleaned is { Length: > MaxLabelLength })
             return Result.Failure<CustomAmbiance>(DomainErrors.Community.AmbianceLabelTooLong);
 
@@ -83,6 +87,31 @@ public sealed record CustomAmbiance
                 _ => false,
             };
             if (hidden)
+                return true;
+
+            rest = rest[consumed..];
+        }
+
+        return false;
+    }
+
+    // At least one letter, number, punctuation or symbol: joiners, variation selectors and lone combining marks show nothing.
+    private static bool HasVisibleCharacter(string label)
+    {
+        var rest = label.AsSpan();
+        while (!rest.IsEmpty)
+        {
+            Rune.DecodeFromUtf16(rest, out var rune, out var consumed);
+
+            if (Rune.GetUnicodeCategory(rune) is
+                UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter or
+                UnicodeCategory.TitlecaseLetter or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter or
+                UnicodeCategory.DecimalDigitNumber or UnicodeCategory.LetterNumber or UnicodeCategory.OtherNumber or
+                UnicodeCategory.ConnectorPunctuation or UnicodeCategory.DashPunctuation or
+                UnicodeCategory.OpenPunctuation or UnicodeCategory.ClosePunctuation or
+                UnicodeCategory.InitialQuotePunctuation or UnicodeCategory.FinalQuotePunctuation or
+                UnicodeCategory.OtherPunctuation or UnicodeCategory.MathSymbol or UnicodeCategory.CurrencySymbol or
+                UnicodeCategory.ModifierSymbol or UnicodeCategory.OtherSymbol)
                 return true;
 
             rest = rest[consumed..];

@@ -90,6 +90,8 @@ public sealed class CustomAmbianceTests
     [InlineData("\u6771\u4EAC\u306E\u591C", "\u6771\u4EAC\u306E\u591C")]
     [InlineData("e\u0301te\u0301", "\u00E9t\u00E9")]
     [InlineData("\uD55C\uAD6D\uC5B4", "\uD55C\uAD6D\uC5B4")]
+    [InlineData("\u2615\uFE0F", "\u2615\uFE0F")]
+    [InlineData("a\u200D", "a\u200D")]
     public void Should_KeepNormalizedLabel_When_LabelIsValid(string label, string expected)
     {
         var result = CustomAmbiance.Create(ValidUrl, label);
@@ -111,9 +113,41 @@ public sealed class CustomAmbianceTests
     [InlineData("a\uFFA0b")]
     [InlineData("a\u2800b")]
     [InlineData("a\u034Fb")]
+    [InlineData("\uFFFC")]
+    [InlineData("\U0001D159")]
+    [InlineData("a\uFFFCb")]
+    [InlineData("a\U0001D159b")]
     public void Should_FailInvalidAmbianceLabel_When_LabelHasBlankFillerCharacter(string label)
     {
         var result = CustomAmbiance.Create(ValidUrl, label);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(CommunityErrors.Community.InvalidAmbianceLabel, result.Error);
+    }
+
+    [Theory]
+    [InlineData("\u200D")]
+    [InlineData("\u200D\u200D")]
+    [InlineData(" \u200D ")]
+    [InlineData("\uFE0F")]
+    [InlineData("\uFE0F\uFE0F")]
+    [InlineData("\u180B")]
+    [InlineData("\U000E0100")]
+    [InlineData("\u0301")]
+    [InlineData("\u20DD")]
+    [InlineData("\u200D\uFE0F\u0301")]
+    public void Should_FailInvalidAmbianceLabel_When_LabelHasNoVisibleCharacter(string label)
+    {
+        var result = CustomAmbiance.Create(ValidUrl, label);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(CommunityErrors.Community.InvalidAmbianceLabel, result.Error);
+    }
+
+    [Fact]
+    public void Should_FailInvalidAmbianceLabel_When_LabelHasNoVisibleCharacterAndIsTooLong()
+    {
+        var result = CustomAmbiance.Create(ValidUrl, new string('\u200D', CustomAmbiance.MaxLabelLength + 1));
 
         Assert.True(result.IsFailure);
         Assert.Equal(CommunityErrors.Community.InvalidAmbianceLabel, result.Error);
