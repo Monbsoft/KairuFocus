@@ -92,23 +92,26 @@ Crée une OAuth App sur [github.com/settings/developers](https://github.com/sett
 | Homepage URL | `http://localhost:5010` |
 | Authorization callback URL | `http://localhost:5205/signin-github` |
 
-Puis renseigne les credentials dans `src/KairuFocus.Api/appsettings.Development.json` :
+Utilise une OAuth App **dédiée au développement** (distincte de celle de production : une OAuth App n'accepte qu'une seule callback URL).
 
-```json
-{
-  "GitHub": {
-    "ClientId": "<ton-client-id>",
-    "ClientSecret": "<ton-client-secret>"
-  },
-  "WebBaseUrl": "http://localhost:5010",
-  "Jwt": {
-    "SecretKey": "une-clé-secrète-de-minimum-32-caractères",
-    "ExpiryHours": 24
-  }
-}
+Puis renseigne les credentials dans les **secrets utilisateur du projet API** (et non du projet Web, qui a son propre `UserSecretsId`) :
+
+```bash
+dotnet user-secrets set "GitHub:ClientId" "<client-id-de-l-oauth-app-de-dev>" --project src/KairuFocus.Api
+dotnet user-secrets set "GitHub:ClientSecret" "<client-secret>" --project src/KairuFocus.Api
+dotnet user-secrets list --project src/KairuFocus.Api   # vérification
 ```
 
-> ⚠️ Ne jamais committer ce fichier avec de vraies valeurs.
+Les secrets utilisateur surchargent `appsettings.Development.json`, qui fournit déjà `WebBaseUrl` et une clé JWT de développement. Ne mets jamais de vraies valeurs dans un fichier `appsettings*.json` : ils sont suivis par Git.
+
+#### En cas de problème de connexion GitHub en dev
+
+| Symptôme | Cause probable | Correction |
+|----------|----------------|------------|
+| Page **404** de GitHub sur `github.com/login/oauth/authorize` | `client_id` inconnu de GitHub : OAuth App supprimée, valeur périmée ou mal copiée (espaces, guillemets), variable d'environnement `GitHub__ClientId` qui écrase le secret | Comparer `dotnet user-secrets list --project src/KairuFocus.Api` avec le Client ID affiché dans [Developer settings → OAuth Apps](https://github.com/settings/developers), puis reposer le secret |
+| Erreur 500 sur `/api/auth/github` et avertissement `GitHub:ClientId or GitHub:ClientSecret is not configured` au démarrage | Secret absent (souvent posé sur le projet Web au lieu de l'API) | Poser les secrets sur `src/KairuFocus.Api` |
+| Page GitHub « The redirect_uri is not associated with this application » | Callback URL de l'OAuth App différente de `http://localhost:5205/signin-github` | Corriger la callback URL dans l'OAuth App |
+| Retour sur `/login` avec « Connexion GitHub refusée » après autorisation | Client Secret faux ou régénéré | Générer un nouveau secret dans l'OAuth App et reposer `GitHub:ClientSecret` |
 
 ### 2️⃣ Lancer l'application
 
