@@ -308,6 +308,74 @@ public sealed class CommunitySettingsSectionTests
         Assert.Empty(cut.FindAll("input#mydesk-label"));
     }
 
+    [Fact]
+    public async Task Should_KeepLinkBeingTyped_When_ParentPassesMembershipAfterSave()
+    {
+        UseFrenchCulture();
+
+        var before = Member();
+        var saved = Member(customUrl: "https://www.youtube.com/watch?v=rFZHOHl-L8A", customLabel: "Ma radio");
+        var handler = new RoutingHandler(new Dictionary<string, object>
+        {
+            [MembershipPath] = before,
+            [AmbiancesPath] = Catalogue,
+        })
+        {
+            MembershipAfterPut = saved,
+        };
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
+        await using var context = CreateContext(http);
+
+        var cut = context.Render<MyDeskSettingsSection>(p => p.Add(x => x.Membership, before));
+        await cut.WaitForAssertionAsync(() => Assert.False(cut.Find("select#mydesk-ambiance").HasAttribute("disabled")),
+            TimeSpan.FromSeconds(5));
+
+        // Link A is saved, then link B is being typed.
+        cut.Find("select#mydesk-ambiance").Change("custom");
+        cut.Find("input#mydesk-url").Input("https://youtu.be/rFZHOHl-L8A");
+        cut.Find("input#mydesk-label").Input("Ma radio");
+        cut.Find("button#mydesk-save").Click();
+        await cut.WaitForAssertionAsync(() =>
+            Assert.Equal("Ambiance enregistrée.", cut.Find("div.kf-mydesk__status").TextContent.Trim()), TimeSpan.FromSeconds(5));
+        cut.Find("input#mydesk-url").Input("https://youtu.be/other");
+        cut.Find("input#mydesk-label").Input("Autre");
+
+        // The parent re-renders with the membership it held before the save, then with the one it read again
+        // (after a change of name, say): neither resets what is being typed.
+        cut.Render(p => p.Add(x => x.Membership, before));
+        cut.Render(p => p.Add(x => x.Membership, saved with { Name = "renard" }));
+
+        Assert.Equal("custom", cut.Find("select#mydesk-ambiance").GetAttribute("value"));
+        Assert.Equal("https://youtu.be/other", cut.Find("input#mydesk-url").GetAttribute("value"));
+        Assert.Equal("Autre", cut.Find("input#mydesk-label").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Should_ShowStoredAmbiance_When_ParentPassesAmbianceChangedElsewhere()
+    {
+        UseFrenchCulture();
+
+        var before = Member(customUrl: "https://www.youtube.com/watch?v=rFZHOHl-L8A", customLabel: "Ma radio");
+        var handler = new RoutingHandler(new Dictionary<string, object>
+        {
+            [MembershipPath] = before,
+            [AmbiancesPath] = Catalogue,
+        });
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
+        await using var context = CreateContext(http);
+
+        var cut = context.Render<MyDeskSettingsSection>(p => p.Add(x => x.Membership, before));
+        await cut.WaitForAssertionAsync(() => Assert.False(cut.Find("select#mydesk-ambiance").HasAttribute("disabled")),
+            TimeSpan.FromSeconds(5));
+        cut.Find("input#mydesk-url").Input("https://youtu.be/other");
+
+        // Chosen from another tab: the form follows what is really stored.
+        cut.Render(p => p.Add(x => x.Membership, Member() with { AmbianceCode = "lofi-a" }));
+
+        Assert.Equal("lofi-a", cut.Find("select#mydesk-ambiance").GetAttribute("value"));
+        Assert.Empty(cut.FindAll("input#mydesk-url"));
+    }
+
     private static readonly AmbianceDto[] Catalogue =
     [
         new AmbianceDto("lofi-a", "Lofi A", "Lofi", "https://example.test/lofi-a"),

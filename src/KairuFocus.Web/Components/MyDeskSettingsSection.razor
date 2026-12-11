@@ -93,7 +93,11 @@
 
     private string _url = "";
     private string _label = "";
+    /// <summary>The stored ambiance of the last <see cref="Membership"/> received from the parent.</summary>
     private (string? Code, string? Url, string? Label)? _lastMembershipKey;
+
+    /// <summary>The ambiance known to be stored: the one synced from the parent or the last one saved here.</summary>
+    private (string? Code, string? Url, string? Label)? _savedKey;
     private bool _busy;
     private bool _failed;
     private bool _urlInvalid;
@@ -119,7 +123,15 @@
     protected override void OnParametersSet()
     {
         // Only a change of the stored ambiance resets the form: what is being typed survives an unrelated refresh.
-        if (_catalogue is not null && KeyOf(Membership) != _lastMembershipKey)
+        // A parent still holding the ambiance from before a save here (same key as last time) changes nothing, and
+        // one that now brings what was saved here (same key as the saved one) does not reset the fields either.
+        if (_catalogue is null) return;
+
+        var key = KeyOf(Membership);
+        if (key == _lastMembershipKey) return;
+
+        _lastMembershipKey = key;
+        if (key != _savedKey)
             Sync();
     }
 
@@ -131,6 +143,7 @@
     private void Sync()
     {
         _lastMembershipKey = KeyOf(Membership);
+        _savedKey = _lastMembershipKey;
         _urlInvalid = false;
         _labelInvalid = false;
 
@@ -198,6 +211,7 @@
         {
             // The server drops a link of one's own when a catalogue entry is chosen: the fields are emptied too.
             _savedChoice = choice;
+            _savedKey = (choice.Length == 0 ? null : choice, null, null);
             _url = "";
             _label = "";
             _message = F["Settings.MyDesk.Saved"];
@@ -231,6 +245,7 @@
             {
                 _url = stored.CustomAmbianceUrl;
                 _label = stored.CustomAmbianceLabel ?? "";
+                _savedKey = KeyOf(stored);
             }
         }
 
