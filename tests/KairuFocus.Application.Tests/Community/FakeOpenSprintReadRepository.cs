@@ -12,7 +12,7 @@ internal sealed class FakeOpenSprintReadRepository : IOpenSprintReadRepository
 {
     private readonly List<OpenSpaceDesk> _desks = [];
     private readonly Dictionary<Guid, OpenSpaceDesk> _desksByRoot = [];
-    private readonly Dictionary<Guid, string?> _hostAmbiances = [];
+    private readonly Dictionary<Guid, AmbianceChoice> _hostAmbiances = [];
     private readonly Dictionary<string, JoinableSprint> _joinable = [];
     private readonly Dictionary<Guid, IReadOnlyList<SprintMember>> _members = [];
 
@@ -31,8 +31,8 @@ internal sealed class FakeOpenSprintReadRepository : IOpenSprintReadRepository
     /// <summary>Makes <paramref name="desk"/> readable by its root (<see cref="GetDeskAsync"/>), closed or not.</summary>
     public void SeedDeskByRoot(OpenSpaceDesk desk) => _desksByRoot[desk.RootSessionId] = desk;
 
-    /// <summary>Sets the ambiance code <see cref="GetHostAmbianceCodeAsync"/> returns for <paramref name="rootSessionId"/>.</summary>
-    public void SeedHostAmbiance(Guid rootSessionId, string? code) => _hostAmbiances[rootSessionId] = code;
+    /// <summary>Sets the choice <see cref="GetHostAmbianceAsync"/> returns for <paramref name="rootSessionId"/>.</summary>
+    public void SeedHostAmbiance(Guid rootSessionId, AmbianceChoice choice) => _hostAmbiances[rootSessionId] = choice;
 
     /// <summary>Makes the sprint of <paramref name="targetName"/> joinable.</summary>
     public void SeedJoinable(string targetName, JoinableSprint sprint) =>
@@ -70,11 +70,11 @@ internal sealed class FakeOpenSprintReadRepository : IOpenSprintReadRepository
         return Task.FromResult(_desksByRoot.GetValueOrDefault(rootSessionId));
     }
 
-    public Task<string?> GetHostAmbianceCodeAsync(Guid rootSessionId, CancellationToken ct = default)
+    public Task<AmbianceChoice> GetHostAmbianceAsync(Guid rootSessionId, CancellationToken ct = default)
     {
         ThrowIfReadFails();
 
-        return Task.FromResult(_hostAmbiances.GetValueOrDefault(rootSessionId));
+        return Task.FromResult(_hostAmbiances.GetValueOrDefault(rootSessionId, AmbianceChoice.None));
     }
 
     public Task<IReadOnlyList<SprintMember>> GetGroupMembersAsync(Guid rootSessionId, CancellationToken ct = default)

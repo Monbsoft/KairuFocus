@@ -1087,6 +1087,9 @@
   <data name="Ambiance.None" xml:space="preserve">
 	<value>无</value>
   </data>
+  <data name="Ambiance.CustomFallback" xml:space="preserve">
+	<value>YouTube 视频</value>
+  </data>
   <data name="Ambiance.Category.Lofi" xml:space="preserve">
 	<value>Lofi</value>
   </data>
@@ -1116,6 +1119,33 @@
   </data>
   <data name="Settings.MyDesk.NeedMember" xml:space="preserve">
 	<value>启用社区后，才能选择工位氛围。</value>
+  </data>
+  <data name="Settings.MyDesk.Custom" xml:space="preserve">
+	<value>我的 YouTube 链接</value>
+  </data>
+  <data name="Settings.MyDesk.Url" xml:space="preserve">
+	<value>YouTube 地址</value>
+  </data>
+  <data name="Settings.MyDesk.UrlHint" xml:space="preserve">
+	<value>YouTube 视频、播放列表或频道直播。</value>
+  </data>
+  <data name="Settings.MyDesk.Name" xml:space="preserve">
+	<value>显示名称</value>
+  </data>
+  <data name="Settings.MyDesk.NameHint" xml:space="preserve">
+	<value>最多 40 个字符。留空则显示“YouTube 视频”。</value>
+  </data>
+  <data name="Settings.MyDesk.Save" xml:space="preserve">
+	<value>保存</value>
+  </data>
+  <data name="Settings.MyDesk.InvalidUrl" xml:space="preserve">
+	<value>无法识别该地址：请粘贴 YouTube 视频、播放列表或频道直播的链接。</value>
+  </data>
+  <data name="Settings.MyDesk.LabelTooLong" xml:space="preserve">
+	<value>显示名称最多 40 个字符。</value>
+  </data>
+  <data name="Settings.MyDesk.InvalidLabel" xml:space="preserve">
+	<value>显示名称包含不可见字符或格式字符。</value>
   </data>
   <data name="Settings.Community.Visible.Presence" xml:space="preserve">
 	<value>你在 KairuFocus 上在线时；</value>

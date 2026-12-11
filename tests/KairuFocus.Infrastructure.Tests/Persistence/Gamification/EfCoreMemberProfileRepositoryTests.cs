@@ -110,6 +110,53 @@ public sealed class EfCoreMemberProfileRepositoryTests
     }
 
     [Fact]
+    public async Task Should_PersistCustomAmbiance_When_ProfileUpdated()
+    {
+        var userId = UserId.New();
+        var link = CustomAmbiance.Create("https://youtu.be/rFZHOHl-L8A", "Ma radio").Value;
+        await _database.SeedAsync(Profile(userId, "LoutreTenace"));
+
+        await using (var context = _database.CreateContext())
+        {
+            var repository = new EfCoreMemberProfileRepository(context);
+            var profile = (await repository.GetByUserIdAsync(userId))!;
+            profile.ChooseCustomAmbiance(link);
+
+            Assert.True(await repository.TryUpdateAsync(profile));
+        }
+
+        var stored = await GetAsync(userId);
+        Assert.Equal(link, stored!.Ambiance.Custom);
+        Assert.Null(stored.AmbianceCode);
+    }
+
+    [Fact]
+    public async Task Should_ClearCustomAmbiance_When_CatalogueChosenAfterwards()
+    {
+        var userId = UserId.New();
+        var catalogue = new AmbianceCatalogue([new Ambiance(
+            "lofi-1", "Lofi", AmbianceCategory.Lofi, AmbianceCatalogue.YouTubeVideoPrefix + "abc")]);
+        var seeded = Profile(userId, "LoutreTenace");
+        seeded.ChooseCustomAmbiance(CustomAmbiance.Create("https://youtu.be/rFZHOHl-L8A", "Ma radio").Value);
+        await _database.SeedAsync(seeded);
+
+        await using (var context = _database.CreateContext())
+        {
+            var repository = new EfCoreMemberProfileRepository(context);
+            var profile = (await repository.GetByUserIdAsync(userId))!;
+            Assert.True(profile.ChooseAmbiance("lofi-1", catalogue).IsSuccess);
+
+            Assert.True(await repository.TryUpdateAsync(profile));
+        }
+
+        var stored = await GetAsync(userId);
+        Assert.Null(stored!.CustomAmbianceKind);
+        Assert.Null(stored.CustomAmbianceYouTubeId);
+        Assert.Null(stored.CustomAmbianceLabel);
+        Assert.Equal("lofi-1", stored.AmbianceCode);
+    }
+
+    [Fact]
     public async Task Should_DeleteProfile_When_Removed()
     {
         var userId = UserId.New();

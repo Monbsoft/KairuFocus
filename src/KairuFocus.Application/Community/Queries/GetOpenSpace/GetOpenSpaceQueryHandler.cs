@@ -155,7 +155,7 @@ public sealed class GetOpenSpaceQueryHandler : IQueryHandler<GetOpenSpaceQuery, 
             desk.StepType.ToString(),
             desk.Phase.ToString(),
             desk.IsClosedToJoin,
-            AmbianceViewModel.Resolve(desk.HostAmbianceCode, _catalogue));
+            AmbianceViewModel.Resolve(desk.HostAmbiance, _catalogue));
 
     // The reads know no user: the viewer is recognised by the unique key of the name.
     private static MemberChipViewModel Chip(SprintMember member, string viewerKey) =>

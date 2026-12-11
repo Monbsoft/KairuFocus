@@ -27,5 +27,9 @@ public static class DomainErrors
         public const string GroupNotAlone = "The group still has members.";
         public const string UnknownAmbiance = "This ambiance is not in the catalogue.";
         public const string InvalidGroupStep = "A group step must be numbered from 1 and end after it starts.";
+        public const string InvalidYouTubeUrl = "The address is not a YouTube video, playlist or channel live link.";
+        public const string AmbianceLabelTooLong = "An ambiance name is at most 40 characters long.";
+        public const string InvalidAmbianceLabel =
+            "An ambiance name cannot contain control, invisible or text-direction characters.";
     }
 }

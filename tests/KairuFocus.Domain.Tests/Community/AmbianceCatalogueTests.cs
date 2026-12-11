@@ -19,6 +19,12 @@ public sealed class AmbianceCatalogueTests
     }
 
     [Fact]
+    public void Should_Throw_When_CodeIsReservedForCustomAmbiance()
+    {
+        Assert.Throws<ArgumentException>(() => new AmbianceCatalogue([Entry(CustomAmbiance.Code)]));
+    }
+
+    [Fact]
     public void Should_Throw_When_CodesAreDuplicated()
     {
         Assert.Throws<ArgumentException>(() => new AmbianceCatalogue([Entry("lofi"), Entry("lofi")]));

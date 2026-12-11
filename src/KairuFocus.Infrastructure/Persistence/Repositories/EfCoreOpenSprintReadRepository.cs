@@ -112,28 +112,36 @@ internal sealed class EfCoreOpenSprintReadRepository : IOpenSprintReadRepository
         return desk is null ? null : (await ToDesksAsync([desk], ct))[0];
     }
 
-    public async Task<string?> GetHostAmbianceCodeAsync(Guid rootSessionId, CancellationToken ct = default)
+    public async Task<AmbianceChoice> GetHostAmbianceAsync(Guid rootSessionId, CancellationToken ct = default)
     {
         // Whatever the state of the group or sprint. The row is wrapped so that a host without ambiance is told
-        // apart from an unknown group.
+        // apart from an unknown group. The choice is built from the stored columns once the row is read.
         var ofGroup = await (
                 from g in _context.GroupSessions.AsNoTracking()
                 join p in _context.MemberProfiles.AsNoTracking()
                     on EF.Property<UserId>(g, GroupSessionConfiguration.HostField) equals p.Id
                 where g.Id == rootSessionId
-                select new { p.AmbianceCode })
+                select new { p.AmbianceCode, p.CustomAmbianceKind, p.CustomAmbianceYouTubeId, p.CustomAmbianceLabel })
             .FirstOrDefaultAsync(ct);
         if (ofGroup is not null)
-            return ofGroup.AmbianceCode;
+        {
+            return AmbianceChoice.FromStored(
+                ofGroup.AmbianceCode, ofGroup.CustomAmbianceKind, ofGroup.CustomAmbianceYouTubeId, ofGroup.CustomAmbianceLabel);
+        }
 
         // Otherwise the owner of the root session: a joined step is not a root, its owner hosts nothing.
         var sessionId = PomodoroSessionId.From(rootSessionId);
-        return await (
+        var ofSprint = await (
                 from s in _context.PomodoroSessions.AsNoTracking()
                 join p in _context.MemberProfiles.AsNoTracking() on s.OwnerId equals p.Id
                 where s.Id == sessionId && s.SharedSprintId == null
-                select p.AmbianceCode)
+                select new { p.AmbianceCode, p.CustomAmbianceKind, p.CustomAmbianceYouTubeId, p.CustomAmbianceLabel })
             .FirstOrDefaultAsync(ct);
+
+        return ofSprint is null
+            ? AmbianceChoice.None
+            : AmbianceChoice.FromStored(
+                ofSprint.AmbianceCode, ofSprint.CustomAmbianceKind, ofSprint.CustomAmbianceYouTubeId, ofSprint.CustomAmbianceLabel);
     }
 
     public async Task<IReadOnlyList<SprintMember>> GetGroupMembersAsync(Guid rootSessionId, CancellationToken ct = default)
@@ -188,7 +196,7 @@ internal sealed class EfCoreOpenSprintReadRepository : IOpenSprintReadRepository
             .Select(d => new OpenSpaceDesk(
                 d.RootSessionId,
                 d.IsGroup ? [d.Lead, .. members[d.RootSessionId]] : [d.Lead],
-                d.HostAmbianceCode,
+                d.HostAmbiance,
                 d.EndsAtUtc,
                 d.StepType,
                 d.Phase,
@@ -290,29 +298,44 @@ internal sealed class EfCoreOpenSprintReadRepository : IOpenSprintReadRepository
     private IQueryable<GroupWithHost> OpenGroups(DateTime nowUtc) =>
         LiveGroups(nowUtc).Where(m => !m.Group.IsClosedToJoin);
 
-    // Streamed: only the rows still running are kept.
+    // Streamed: only the rows still running are kept. The ambiance choice is built from the stored columns once
+    // the row is read, not in the query.
     private static async Task<List<SprintRow>> ReadUnexpiredAsync(
         IQueryable<MemberSprint> sprints,
         DateTime nowUtc,
         CancellationToken ct)
     {
         var rows = sprints
-            .Select(m => new SprintRow(
+            .Select(m => new
+            {
                 m.Session.Id,
-                m.Session.StartedAt!.Value,
+                StartedAt = m.Session.StartedAt!.Value,
                 m.Session.PlannedDurationMinutes,
                 m.Session.IsClosedToJoin,
                 m.Profile.Name,
                 m.Profile.AvatarUrl,
-                m.Profile.AmbianceCode))
+                m.Profile.AmbianceCode,
+                m.Profile.CustomAmbianceKind,
+                m.Profile.CustomAmbianceYouTubeId,
+                m.Profile.CustomAmbianceLabel,
+            })
             .AsAsyncEnumerable()
             .WithCancellation(ct);
 
         var unexpired = new List<SprintRow>();
         await foreach (var row in rows)
         {
-            if (row.EndsAtUtc > nowUtc)
-                unexpired.Add(row);
+            var sprint = new SprintRow(
+                row.Id,
+                row.StartedAt,
+                row.PlannedDurationMinutes,
+                row.IsClosedToJoin,
+                row.Name,
+                row.AvatarUrl,
+                AmbianceChoice.FromStored(
+                    row.AmbianceCode, row.CustomAmbianceKind, row.CustomAmbianceYouTubeId, row.CustomAmbianceLabel));
+            if (sprint.EndsAtUtc > nowUtc)
+                unexpired.Add(sprint);
         }
 
         return unexpired;
@@ -334,6 +357,9 @@ internal sealed class EfCoreOpenSprintReadRepository : IOpenSprintReadRepository
                 m.Host.Name,
                 m.Host.AvatarUrl,
                 m.Host.AmbianceCode,
+                m.Host.CustomAmbianceKind,
+                m.Host.CustomAmbianceYouTubeId,
+                m.Host.CustomAmbianceLabel,
             })
             .AsAsyncEnumerable()
             .WithCancellation(ct);
@@ -345,7 +371,11 @@ internal sealed class EfCoreOpenSprintReadRepository : IOpenSprintReadRepository
             var endsAtUtc = DateTime.SpecifyKind(row.EndsAtUtc, DateTimeKind.Utc);
             var phase = GroupRules.PhaseAt(endsAtUtc, endedAtUtc: null, nowUtc);
             if (phase != GroupPhase.Ended)
-                live.Add(new GroupRow(row.Id, row.Type, endsAtUtc, phase, row.IsClosedToJoin, row.Name, row.AvatarUrl, row.AmbianceCode));
+            {
+                var ambiance = AmbianceChoice.FromStored(
+                    row.AmbianceCode, row.CustomAmbianceKind, row.CustomAmbianceYouTubeId, row.CustomAmbianceLabel);
+                live.Add(new GroupRow(row.Id, row.Type, endsAtUtc, phase, row.IsClosedToJoin, row.Name, row.AvatarUrl, ambiance));
+            }
         }
 
         return live;
@@ -396,15 +426,15 @@ internal sealed class EfCoreOpenSprintReadRepository : IOpenSprintReadRepository
         DateTime EndsAtUtc,
         SprintMember Lead,
         bool IsClosedToJoin,
-        string? HostAmbianceCode)
+        AmbianceChoice HostAmbiance)
     {
         public static Candidate Solo(SprintRow sprint) =>
             new(sprint.Id.Value, IsGroup: false, GroupStepType.Sprint, GroupPhase.Running, sprint.EndsAtUtc,
-                new SprintMember(sprint.Name, sprint.AvatarUrl), sprint.IsClosedToJoin, sprint.AmbianceCode);
+                new SprintMember(sprint.Name, sprint.AvatarUrl), sprint.IsClosedToJoin, sprint.Ambiance);
 
         public static Candidate Group(GroupRow group) =>
             new(group.Id, IsGroup: true, group.StepType, group.Phase, group.EndsAtUtc,
-                new SprintMember(group.HostName, group.HostAvatarUrl), group.IsClosedToJoin, group.HostAmbianceCode);
+                new SprintMember(group.HostName, group.HostAvatarUrl), group.IsClosedToJoin, group.HostAmbiance);
     }
 
     /// <summary>Object initializer on purpose: EF Core can compose further filters through its members.</summary>
@@ -428,7 +458,7 @@ internal sealed class EfCoreOpenSprintReadRepository : IOpenSprintReadRepository
         bool IsClosedToJoin,
         ProfileName Name,
         string? AvatarUrl,
-        string? AmbianceCode)
+        AmbianceChoice Ambiance)
     {
         /// <summary>Start + planned duration. UTC, like all session instants: a datetime2 column comes back
         /// with an unspecified kind.</summary>
@@ -444,5 +474,5 @@ internal sealed class EfCoreOpenSprintReadRepository : IOpenSprintReadRepository
         bool IsClosedToJoin,
         ProfileName HostName,
         string? HostAvatarUrl,
-        string? HostAmbianceCode);
+        AmbianceChoice HostAmbiance);
 }

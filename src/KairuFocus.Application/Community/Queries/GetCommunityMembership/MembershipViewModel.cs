@@ -15,10 +15,12 @@ public sealed record MembershipViewModel(
     string? GitHubLogin,
     bool GitHubLoginAvailable,
     bool PresenceConsented,
-    string? AmbianceCode)
+    string? AmbianceCode,
+    string? CustomAmbianceUrl,
+    string? CustomAmbianceLabel)
 {
     internal static MembershipViewModel NotMember(string? gitHubLogin, bool gitHubLoginAvailable) =>
-        new(IsMember: false, Name: null, NameSource: null, AvatarUrl: null, gitHubLogin, gitHubLoginAvailable, PresenceConsented: false, AmbianceCode: null);
+        new(IsMember: false, Name: null, NameSource: null, AvatarUrl: null, gitHubLogin, gitHubLoginAvailable, PresenceConsented: false, AmbianceCode: null, CustomAmbianceUrl: null, CustomAmbianceLabel: null);
 
     internal static MembershipViewModel ForMember(MemberProfile profile, string? gitHubLogin, bool gitHubLoginAvailable) =>
         new(
@@ -29,5 +31,7 @@ public sealed record MembershipViewModel(
             gitHubLogin,
             gitHubLoginAvailable,
             profile.HasConsentedToPresence,
-            profile.AmbianceCode);
+            profile.AmbianceCode,
+            profile.Ambiance.Custom?.Url,
+            profile.Ambiance.Custom?.Label);
 }

@@ -99,6 +99,41 @@ public sealed class CommunityApiClient
     public Task<bool> SetAmbianceAsync(string? code, CancellationToken ct = default) =>
         SendForNoContentAsync(HttpMethod.Put, $"{Route}/membership/ambiance", new { code }, ct);
 
+    /// <summary>Chooses a YouTube link of my own as the ambiance of my desk (a null or empty label: the client shows a
+    /// default name). 204 → Saved; 400 → the typed reason read from the <c>code</c> of the body; anything else, including
+    /// a network failure → Failed. The address kept by the server is read again with <see cref="GetMembershipAsync"/>.</summary>
+    public async Task<CustomAmbianceOutcome> SetCustomAmbianceAsync(string url, string? label, CancellationToken ct = default)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, $"{Route}/membership/ambiance")
+            {
+                Content = JsonContent.Create(new { url, label })
+            };
+            using var response = await _http.SendAsync(request, ct);
+
+            if (response.StatusCode == HttpStatusCode.NoContent) return CustomAmbianceOutcome.Saved;
+            if (response.StatusCode != HttpStatusCode.BadRequest) return CustomAmbianceOutcome.Failed;
+
+            var code = await ReadCodeAsync(response, ct);
+            return code switch
+            {
+                "invalid-youtube-url" => CustomAmbianceOutcome.InvalidUrl,
+                "ambiance-label-too-long" => CustomAmbianceOutcome.LabelTooLong,
+                "invalid-ambiance-label" => CustomAmbianceOutcome.InvalidLabel,
+                _ => CustomAmbianceOutcome.Failed
+            };
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (IsApiCallFailure(ex))
+        {
+            return CustomAmbianceOutcome.Failed;
+        }
+    }
+
     // ── Open sprints ────────────────────────────────────────────────────────
 
     /// <summary>201 → Succeeded; the typed failures come from the status and the <c>code</c> of the body.</summary>

@@ -13,6 +13,25 @@
     max-width: 24rem;
 }
 
+/* The two fields of the link: same width as the list, one under the other. */
+.kf-mydesk__link {
+    margin-top: 1rem;
+}
+
+.kf-mydesk__field {
+    margin-bottom: 1rem;
+}
+
+.kf-mydesk__input {
+    min-height: 44px;
+    max-width: 24rem;
+}
+
+.kf-mydesk__save {
+    min-height: 44px;
+    margin-bottom: 0.5rem;
+}
+
 /* Reserved height: the message appearing does not push what follows. */
 .kf-mydesk__status {
     min-height: 1.5rem;

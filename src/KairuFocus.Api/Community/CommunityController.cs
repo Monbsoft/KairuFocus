@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using KairuFocus.Application.Community.Commands.ChangeProfileName;
 using KairuFocus.Application.Community.Commands.ChooseAmbiance;
+using KairuFocus.Application.Community.Commands.ChooseCustomAmbiance;
 using KairuFocus.Application.Community.Commands.ConsentToPresence;
 using KairuFocus.Application.Community.Commands.JoinCommunity;
 using KairuFocus.Application.Community.Commands.FollowGroupHost;
@@ -35,6 +36,8 @@ public sealed class CommunityController : ControllerBase
 {
     // One text for every refusal of a name: it never tells why (reserved, another user's login, taken).
     private const string NameUnavailableText = "This name is not available.";
+    private const string InvalidAmbianceRequestText = "Send either a catalogue code or a YouTube address, not both.";
+    private const string LabelWithoutUrlText = "A label can only be sent with a YouTube address.";
     private const string UnexpectedErrorText = "An unexpected error occurred.";
 
     private readonly IMediator _mediator;
@@ -210,6 +213,23 @@ public sealed class CommunityController : ControllerBase
     [HttpPut("membership/ambiance")]
     public async Task<IActionResult> ChooseAmbiance([FromBody] AmbianceBody body, CancellationToken ct)
     {
+        // A label alone would otherwise fall through to ChooseAmbianceCommand(null) and clear the ambiance.
+        if (body.Url is null && body.Label is not null)
+            return Body(StatusCodes.Status400BadRequest, LabelWithoutUrlText, "invalid-ambiance-request");
+
+        if (body.Url is not null)
+        {
+            if (body.Code is not null)
+                return Body(StatusCodes.Status400BadRequest, InvalidAmbianceRequestText, "invalid-ambiance-request");
+
+            var customResult = await _mediator.DispatchAsync<ChooseCustomAmbianceCommand, ChooseCustomAmbianceResult>(
+                new ChooseCustomAmbianceCommand(body.Url, body.Label), ct);
+
+            return customResult.IsSuccess
+                ? NoContent()
+                : ErrorResponse(customResult.Error!);
+        }
+
         var result = await _mediator.DispatchAsync<ChooseAmbianceCommand, ChooseAmbianceResult>(
             new ChooseAmbianceCommand(body.Code), ct);
 
@@ -281,6 +301,12 @@ public sealed class CommunityController : ControllerBase
                 Body(StatusCodes.Status400BadRequest, error, "invalid-step"),
             CommunityErrors.Community.UnknownAmbiance =>
                 Body(StatusCodes.Status400BadRequest, error, "unknown-ambiance"),
+            CommunityErrors.Community.InvalidYouTubeUrl =>
+                Body(StatusCodes.Status400BadRequest, error, "invalid-youtube-url"),
+            CommunityErrors.Community.AmbianceLabelTooLong =>
+                Body(StatusCodes.Status400BadRequest, error, "ambiance-label-too-long"),
+            CommunityErrors.Community.InvalidAmbianceLabel =>
+                Body(StatusCodes.Status400BadRequest, error, "invalid-ambiance-label"),
             // Not in the contract (UserNotFound, for example): nothing to tell the client.
             _ => StatusCode(StatusCodes.Status500InternalServerError, new { error = UnexpectedErrorText })
         };
@@ -297,5 +323,8 @@ public sealed record SprintClosedBody([Required] bool? Closed);
 /// <summary>A missing type is a generic 400; an unknown one is answered by <c>invalid-step</c>.</summary>
 public sealed record GroupStepBody([Required] string? Type);
 
-/// <summary>A null or missing code clears the ambiance; an unknown one is answered by <c>unknown-ambiance</c>.</summary>
-public sealed record AmbianceBody(string? Code);
+/// <summary>
+/// A null or missing code (and no url) clears the ambiance; an unknown code is answered by <c>unknown-ambiance</c>.
+/// A url chooses a custom YouTube ambiance; sending both a code and a url is <c>invalid-ambiance-request</c>.
+/// </summary>
+public sealed record AmbianceBody(string? Code, string? Url = null, string? Label = null);

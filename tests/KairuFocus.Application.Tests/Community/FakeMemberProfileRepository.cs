@@ -51,7 +51,7 @@ internal sealed class FakeMemberProfileRepository : IMemberProfileRepository
 
     /// <summary>
     /// Stores a row directly (does not count as a call). Goes through the invariants of <see cref="MemberProfile.Join"/>,
-    /// then applies the consent (true: at the join instant, false: none) and the ambiance code.
+    /// then applies the consent (true: at the join instant, false: none), the ambiance code and the member's own link.
     /// </summary>
     public void Seed(
         UserId userId,
@@ -60,7 +60,8 @@ internal sealed class FakeMemberProfileRepository : IMemberProfileRepository
         string? avatarUrl = null,
         DateTime? joinedAtUtc = null,
         bool presenceConsented = true,
-        string? ambianceCode = null)
+        string? ambianceCode = null,
+        CustomAmbiance? customAmbiance = null)
     {
         var joined = joinedAtUtc ?? new DateTime(2026, 10, 1, 9, 0, 0, DateTimeKind.Utc);
         var profile = MemberProfile.Join(userId, ProfileName.Create(name).Value, source, avatarUrl, joined);
@@ -68,6 +69,9 @@ internal sealed class FakeMemberProfileRepository : IMemberProfileRepository
         {
             PresenceConsentedAtUtc = presenceConsented ? joined : null,
             AmbianceCode = ambianceCode,
+            CustomAmbianceKind = customAmbiance?.Kind,
+            CustomAmbianceYouTubeId = customAmbiance?.YouTubeId,
+            CustomAmbianceLabel = customAmbiance?.Label,
         });
     }
 
@@ -146,7 +150,10 @@ internal sealed class FakeMemberProfileRepository : IMemberProfileRepository
         string? AvatarUrl,
         DateTime JoinedAtUtc,
         DateTime? PresenceConsentedAtUtc,
-        string? AmbianceCode)
+        string? AmbianceCode,
+        CustomAmbianceKind? CustomAmbianceKind,
+        string? CustomAmbianceYouTubeId,
+        string? CustomAmbianceLabel)
     {
         // The private constructor is the one EF Core materializes through: no public factory is added to the domain for tests.
         private static readonly System.Reflection.ConstructorInfo Constructor = typeof(MemberProfile)
@@ -155,10 +162,12 @@ internal sealed class FakeMemberProfileRepository : IMemberProfileRepository
 
         public static StoredProfile From(MemberProfile profile) =>
             new(profile.Id, profile.Name, profile.NameSource, profile.AvatarUrl, profile.JoinedAtUtc,
-                profile.PresenceConsentedAtUtc, profile.AmbianceCode);
+                profile.PresenceConsentedAtUtc, profile.AmbianceCode,
+                profile.CustomAmbianceKind, profile.CustomAmbianceYouTubeId, profile.CustomAmbianceLabel);
 
         public MemberProfile Rehydrate() =>
             (MemberProfile)Constructor.Invoke(
-                [UserId, Name, Name.Key, NameSource, AvatarUrl, JoinedAtUtc, PresenceConsentedAtUtc, AmbianceCode]);
+                [UserId, Name, Name.Key, NameSource, AvatarUrl, JoinedAtUtc, PresenceConsentedAtUtc, AmbianceCode,
+                    CustomAmbianceKind, CustomAmbianceYouTubeId, CustomAmbianceLabel]);
     }
 }
