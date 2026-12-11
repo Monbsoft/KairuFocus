@@ -4,6 +4,8 @@ using KairuFocus.Application.Tests.Pomodoro;
 using KairuFocus.Application.Tests.Tasks;
 using KairuFocus.Domain.Identity;
 using KairuFocus.Domain.Journal;
+using KairuFocus.Domain.Pomodoro;
+using KairuFocus.Domain.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KairuFocus.Application.Tests.Journal;
@@ -105,5 +107,40 @@ public sealed class GetJournalByDateQueryHandlerTests
         var result = await _sut.Handle(new GetJournalByDateQuery(date));
 
         Assert.Equal(nameof(JournalEventType.SprintCompleted), result.Entries[0].EventType);
+    }
+
+    [Fact]
+    public async Task Should_ListWorkedTasksOnStartedEntry_When_SprintEndsOnNextDay()
+    {
+        // Arrange
+        var startDay = new DateOnly(2026, 1, 15);
+        var startedAt = startDay.ToDateTime(new TimeOnly(23, 50), DateTimeKind.Utc);
+        var endedAt = startedAt.AddMinutes(25);
+        var session = CreateSprintWithLinkedTask("Write report", startedAt);
+        session.Complete(endedAt);
+        _journalRepo.Entries.Add(JournalEntry.Create(
+            JournalEventType.SprintStarted, session.Id.Value, startedAt, OwnerId, sequence: 1));
+        _journalRepo.Entries.Add(JournalEntry.Create(
+            JournalEventType.SprintCompleted, session.Id.Value, endedAt, OwnerId, sequence: 1));
+
+        // Act
+        var result = await _sut.Handle(new GetJournalByDateQuery(startDay));
+
+        // Assert
+        var started = Assert.Single(result.Entries);
+        Assert.Equal(nameof(JournalEventType.SprintStarted), started.EventType);
+        Assert.Equal("Write report", Assert.Single(started.LinkedTasks).Title);
+    }
+
+    private PomodoroSession CreateSprintWithLinkedTask(string taskTitle, DateTime startedAt)
+    {
+        var task = DeveloperTask.Create(TaskTitle.Create(taskTitle).Value, null, startedAt, OwnerId);
+        _taskRepo.Tasks.Add(task);
+
+        var session = PomodoroSession.Create(PomodoroSessionType.Sprint, 25, OwnerId);
+        session.Start(startedAt);
+        session.LinkTask(task.Id);
+        _sessionRepo.Sessions.Add(session);
+        return session;
     }
 }
