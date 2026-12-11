@@ -161,6 +161,24 @@ public sealed class GetTodayJournalQueryHandlerTests
         Assert.Equal("Fix login bug", Assert.Single(interrupted.LinkedTasks).Title);
     }
 
+    [Fact]
+    public async Task Should_ListWorkedTasksOnStartedEntry_When_SprintIsStillRunning()
+    {
+        // Arrange
+        var startedAt = TodayAt(hour: 9);
+        var session = CreateSprintWithLinkedTask("Review PR", startedAt);
+        _journalRepo.Entries.Add(JournalEntry.Create(
+            JournalEventType.SprintStarted, session.Id.Value, startedAt, OwnerId, sequence: 1));
+
+        // Act
+        var result = await _sut.Handle(new GetTodayJournalQuery());
+
+        // Assert
+        var started = Assert.Single(result.Entries);
+        Assert.Equal("Review PR", Assert.Single(started.LinkedTasks).Title);
+        Assert.Equal("Review PR", Assert.Single(started.LinkedTaskTitles));
+    }
+
     // The handler reads the current UTC day. Times relative to now (now - 25 min) fall on the
     // previous day just after midnight UTC, so the sprint is anchored at a fixed hour of today.
     private static DateTime TodayAt(int hour) => DateTime.UtcNow.Date.AddHours(hour);
