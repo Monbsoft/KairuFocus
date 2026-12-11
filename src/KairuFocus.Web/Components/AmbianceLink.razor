@@ -13,12 +13,12 @@
     {
         <a class="kf-ambiance__link" href="@url" target="_blank" rel="noopener noreferrer" title="@Name"
            aria-label="@F.Format("Ambiance.Aria", HostName, Name)">
-            <span class="kf-ambiance__name">@Name</span><span class="kf-ambiance__arrow" aria-hidden="true">↗</span>
+            <span class="@NameClass">@Name</span><span class="kf-ambiance__arrow" aria-hidden="true">↗</span>
         </a>
     }
     else
     {
-        <span class="kf-ambiance__name">@Name</span>
+        <span class="@NameClass">@Name</span>
     }
 </p>
 
@@ -30,6 +30,13 @@
 
     /// <summary>The name shown: the label, or "Vidéo YouTube" (translated) when a link of the host's own has none.</summary>
     private string Name => string.IsNullOrWhiteSpace(Ambiance.Label) ? F["Ambiance.CustomFallback"] : Ambiance.Label;
+
+    /// <summary>Only a name of the host's own is cut with an ellipsis; a catalogue name wraps.</summary>
+    private string NameClass =>
+        Ambiance.Category == CustomCategory ? "kf-ambiance__name kf-ambiance__name--custom" : "kf-ambiance__name";
+
+    /// <summary>The category the server gives a YouTube link of the host's own (CustomAmbiance.Category).</summary>
+    private const string CustomCategory = "Custom";
 
     /// <summary>The address comes from the server (the fixed catalogue, or a YouTube link it validated and rewrote);
     /// anything but an absolute https address is not made a link, as a guard.</summary>

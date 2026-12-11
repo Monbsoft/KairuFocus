@@ -37,12 +37,18 @@
     outline-offset: 2px;
 }
 
-/* One line: a long name (up to 40 characters, free text, stacked diacritics) is cut with an ellipsis instead of widening
-   or heightening the card; the whole name stays in the accessible name of the link. */
+/* A catalogue name (fixed, up to 43 characters) wraps instead of widening the card, so it is read in full. */
 .kf-ambiance__name {
     min-width: 0;
     max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+/* A name of the host's own (free text, up to 40 characters, stacked diacritics) stays on one line, cut with an
+   ellipsis instead of widening or heightening the card; the whole name stays in the title and the accessible name. */
+.kf-ambiance__name--custom {
     overflow: hidden;
+    overflow-wrap: normal;
     text-overflow: ellipsis;
     white-space: nowrap;
 }

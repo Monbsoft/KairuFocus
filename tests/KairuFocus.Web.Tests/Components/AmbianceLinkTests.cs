@@ -64,6 +64,21 @@ public sealed class AmbianceLinkTests
         Assert.DoesNotContain("Vidéo YouTube", cut.Markup);
     }
 
+    [Theory]
+    [InlineData("Custom", true)]
+    [InlineData("Classical", false)]
+    public async Task Should_CutOnlyCustomName_When_NameIsRendered(string category, bool cut)
+    {
+        UseFrenchCulture();
+        await using var context = CreateContext();
+
+        var rendered = context.Render<AmbianceLink>(parameters => parameters
+            .Add(p => p.Ambiance, new AmbianceDto("x", "Serenity Anime Café — Study & Work with Me", category, Address))
+            .Add(p => p.HostName, "nora"));
+
+        Assert.Equal(cut, rendered.Find(".kf-ambiance__name").ClassList.Contains("kf-ambiance__name--custom"));
+    }
+
     // The culture is an AsyncLocal: setting it here does not leak into the other tests.
     private static void UseFrenchCulture()
     {
