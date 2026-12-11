@@ -763,6 +763,26 @@ public sealed class CommunityEndpointsTests : IClassFixture<GamificationApiFixtu
     }
 
     [Theory]
+    [InlineData("""{ "label": "Ma radio" }""")]
+    [InlineData("""{ "label": "" }""")]
+    [InlineData("""{ "code": "rain", "label": "Ma radio" }""")]
+    public async Task Should_Return400InvalidAmbianceRequest_When_LabelIsSentWithoutUrl(string body)
+    {
+        var called = false;
+        _mediator.DispatchResult = _ =>
+        {
+            called = true;
+            return ChooseAmbianceResult.Success();
+        };
+
+        var response = await PutJsonAsync(AmbianceUrl, body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertCodeAsync("invalid-ambiance-request", response);
+        Assert.False(called);
+    }
+
+    [Theory]
     [InlineData(CommunityErrors.Community.InvalidYouTubeUrl, "invalid-youtube-url")]
     [InlineData(CommunityErrors.Community.AmbianceLabelTooLong, "ambiance-label-too-long")]
     [InlineData(CommunityErrors.Community.InvalidAmbianceLabel, "invalid-ambiance-label")]

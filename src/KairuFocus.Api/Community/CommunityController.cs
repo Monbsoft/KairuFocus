@@ -37,6 +37,7 @@ public sealed class CommunityController : ControllerBase
     // One text for every refusal of a name: it never tells why (reserved, another user's login, taken).
     private const string NameUnavailableText = "This name is not available.";
     private const string InvalidAmbianceRequestText = "Send either a catalogue code or a YouTube address, not both.";
+    private const string LabelWithoutUrlText = "A label can only be sent with a YouTube address.";
     private const string UnexpectedErrorText = "An unexpected error occurred.";
 
     private readonly IMediator _mediator;
@@ -212,6 +213,10 @@ public sealed class CommunityController : ControllerBase
     [HttpPut("membership/ambiance")]
     public async Task<IActionResult> ChooseAmbiance([FromBody] AmbianceBody body, CancellationToken ct)
     {
+        // A label alone would otherwise fall through to ChooseAmbianceCommand(null) and clear the ambiance.
+        if (body.Url is null && body.Label is not null)
+            return Body(StatusCodes.Status400BadRequest, LabelWithoutUrlText, "invalid-ambiance-request");
+
         if (body.Url is not null)
         {
             if (body.Code is not null)
