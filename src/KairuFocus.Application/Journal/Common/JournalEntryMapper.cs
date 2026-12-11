@@ -7,14 +7,14 @@ namespace KairuFocus.Application.Journal.Common;
 
 internal static class JournalEntryMapper
 {
-    internal static readonly HashSet<JournalEventType> PomodoroEventTypes =
+    // The tasks worked during a sprint are listed once, on the entry that ends it:
+    // listing them on the start entry too duplicated them in the timeline.
+    // When the entries hold no end for a sprint (still running, ended on another day,
+    // or its end entry was never written — ADR-023), the start entry keeps them.
+    private static readonly HashSet<JournalEventType> SprintEndEventTypes =
     [
-        JournalEventType.SprintStarted,
         JournalEventType.SprintCompleted,
         JournalEventType.SprintInterrupted,
-        JournalEventType.BreakStarted,
-        JournalEventType.BreakCompleted,
-        JournalEventType.BreakInterrupted,
     ];
 
     internal static async Task<List<JournalEntryViewModel>> MapToViewModelsAsync(
@@ -27,8 +27,17 @@ internal static class JournalEntryMapper
         var allTasks = await taskRepository.GetAllAsync(userId, cancellationToken: cancellationToken);
         var taskLookup = allTasks.ToDictionary(t => t.Id.Value, t => t);
 
+        var endedSprintIds = entries
+            .Where(e => SprintEndEventTypes.Contains(e.EventType))
+            .Select(e => e.ResourceId)
+            .ToHashSet();
+
+        bool ListsWorkedTasks(JournalEntry entry) =>
+            SprintEndEventTypes.Contains(entry.EventType)
+            || (entry.EventType == JournalEventType.SprintStarted && !endedSprintIds.Contains(entry.ResourceId));
+
         var sessionIds = entries
-            .Where(e => PomodoroEventTypes.Contains(e.EventType))
+            .Where(ListsWorkedTasks)
             .Select(e => PomodoroSessionId.From(e.ResourceId))
             .Distinct()
             .ToList();
@@ -41,7 +50,7 @@ internal static class JournalEntryMapper
         {
             IReadOnlyList<string>? taskTitles = null;
             IReadOnlyList<JournalLinkedTaskViewModel>? linkedTasks = null;
-            if (PomodoroEventTypes.Contains(entry.EventType))
+            if (ListsWorkedTasks(entry))
             {
                 var sessionId = PomodoroSessionId.From(entry.ResourceId);
                 if (sessionLookup.TryGetValue(sessionId, out var session) && session.LinkedTaskIds.Count > 0)
