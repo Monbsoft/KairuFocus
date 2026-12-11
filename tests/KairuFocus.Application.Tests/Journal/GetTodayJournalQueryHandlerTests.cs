@@ -117,12 +117,14 @@ public sealed class GetTodayJournalQueryHandlerTests
     public async Task Should_ListWorkedTasksOnlyOnCompletedEntry_When_SprintHasLinkedTasks()
     {
         // Arrange
-        var session = CreateSprintWithLinkedTask("Write report");
-        session.Complete(DateTime.UtcNow);
+        var startedAt = TodayAt(hour: 9);
+        var endedAt = startedAt.AddMinutes(25);
+        var session = CreateSprintWithLinkedTask("Write report", startedAt);
+        session.Complete(endedAt);
         _journalRepo.Entries.Add(JournalEntry.Create(
-            JournalEventType.SprintStarted, session.Id.Value, DateTime.UtcNow.AddMinutes(-25), OwnerId, sequence: 1));
+            JournalEventType.SprintStarted, session.Id.Value, startedAt, OwnerId, sequence: 1));
         _journalRepo.Entries.Add(JournalEntry.Create(
-            JournalEventType.SprintCompleted, session.Id.Value, DateTime.UtcNow, OwnerId, sequence: 1));
+            JournalEventType.SprintCompleted, session.Id.Value, endedAt, OwnerId, sequence: 1));
 
         // Act
         var result = await _sut.Handle(new GetTodayJournalQuery());
@@ -140,12 +142,14 @@ public sealed class GetTodayJournalQueryHandlerTests
     public async Task Should_ListWorkedTasksOnInterruptedEntry_When_SprintIsInterrupted()
     {
         // Arrange
-        var session = CreateSprintWithLinkedTask("Fix login bug");
-        session.Interrupt(DateTime.UtcNow);
+        var startedAt = TodayAt(hour: 9);
+        var endedAt = startedAt.AddMinutes(10);
+        var session = CreateSprintWithLinkedTask("Fix login bug", startedAt);
+        session.Interrupt(endedAt);
         _journalRepo.Entries.Add(JournalEntry.Create(
-            JournalEventType.SprintStarted, session.Id.Value, DateTime.UtcNow.AddMinutes(-10), OwnerId, sequence: 1));
+            JournalEventType.SprintStarted, session.Id.Value, startedAt, OwnerId, sequence: 1));
         _journalRepo.Entries.Add(JournalEntry.Create(
-            JournalEventType.SprintInterrupted, session.Id.Value, DateTime.UtcNow, OwnerId, sequence: 1));
+            JournalEventType.SprintInterrupted, session.Id.Value, endedAt, OwnerId, sequence: 1));
 
         // Act
         var result = await _sut.Handle(new GetTodayJournalQuery());
@@ -157,13 +161,17 @@ public sealed class GetTodayJournalQueryHandlerTests
         Assert.Equal("Fix login bug", Assert.Single(interrupted.LinkedTasks).Title);
     }
 
-    private PomodoroSession CreateSprintWithLinkedTask(string taskTitle)
+    // The handler reads the current UTC day. Times relative to now (now - 25 min) fall on the
+    // previous day just after midnight UTC, so the sprint is anchored at a fixed hour of today.
+    private static DateTime TodayAt(int hour) => DateTime.UtcNow.Date.AddHours(hour);
+
+    private PomodoroSession CreateSprintWithLinkedTask(string taskTitle, DateTime startedAt)
     {
         var task = DeveloperTask.Create(TaskTitle.Create(taskTitle).Value, null, DateTime.UtcNow, OwnerId);
         _taskRepo.Tasks.Add(task);
 
         var session = PomodoroSession.Create(PomodoroSessionType.Sprint, 25, OwnerId);
-        session.Start(DateTime.UtcNow.AddMinutes(-25));
+        session.Start(startedAt);
         session.LinkTask(task.Id);
         _sessionRepo.Sessions.Add(session);
         return session;
