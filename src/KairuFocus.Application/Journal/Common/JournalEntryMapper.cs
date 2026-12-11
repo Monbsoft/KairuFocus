@@ -7,14 +7,12 @@ namespace KairuFocus.Application.Journal.Common;
 
 internal static class JournalEntryMapper
 {
-    internal static readonly HashSet<JournalEventType> PomodoroEventTypes =
+    // The tasks worked during a sprint are listed once, on the entry that ends it:
+    // listing them on the start entry too duplicated them in the timeline.
+    private static readonly HashSet<JournalEventType> SprintEndEventTypes =
     [
-        JournalEventType.SprintStarted,
         JournalEventType.SprintCompleted,
         JournalEventType.SprintInterrupted,
-        JournalEventType.BreakStarted,
-        JournalEventType.BreakCompleted,
-        JournalEventType.BreakInterrupted,
     ];
 
     internal static async Task<List<JournalEntryViewModel>> MapToViewModelsAsync(
@@ -28,7 +26,7 @@ internal static class JournalEntryMapper
         var taskLookup = allTasks.ToDictionary(t => t.Id.Value, t => t);
 
         var sessionIds = entries
-            .Where(e => PomodoroEventTypes.Contains(e.EventType))
+            .Where(e => SprintEndEventTypes.Contains(e.EventType))
             .Select(e => PomodoroSessionId.From(e.ResourceId))
             .Distinct()
             .ToList();
@@ -41,7 +39,7 @@ internal static class JournalEntryMapper
         {
             IReadOnlyList<string>? taskTitles = null;
             IReadOnlyList<JournalLinkedTaskViewModel>? linkedTasks = null;
-            if (PomodoroEventTypes.Contains(entry.EventType))
+            if (SprintEndEventTypes.Contains(entry.EventType))
             {
                 var sessionId = PomodoroSessionId.From(entry.ResourceId);
                 if (sessionLookup.TryGetValue(sessionId, out var session) && session.LinkedTaskIds.Count > 0)
