@@ -132,14 +132,20 @@ Les lectures suivent la même forme dans `Queries/`, avec `IQueryHandler<TQuery,
 
 Le mediator est **BrilliantMediator** (`Monbsoft.BrilliantMediator`), pas MediatR ; ses handlers sont découverts par un source generator. L'utilisateur courant vient de `ICurrentUserService`. Il n'y a ni Interactor, ni Presenter, ni InputBoundary/OutputBoundary.
 
+**Isolation des données — bloquant en relecture.** Toute lecture ou écriture de données personnelles (tâches, sessions, journal, paramètres, XP) est limitée à l'utilisateur courant : passer son `UserId` au repository, qui filtre sur `OwnerId`/`UserId`. Aucun filtre global EF Core ne le fait. Si une méthode ne prend pas de `UserId` (ex. `IPomodoroSessionRepository.GetByIdAsync`), le handler vérifie le propriétaire. Seules exceptions : les lectures partagées voulues de Community et Gamification.
+
 ### Api
 
 Les contrôleurs (`src/KairuFocus.Api/{BC}/`) reçoivent `IMediator`, appellent `DispatchAsync` pour une commande ou `SendAsync` pour une requête, puis traduisent le résultat en réponse HTTP. Aucune logique métier.
 
+Tout contrôleur porte `[Authorize]` : aucune règle globale ne protège un endpoint qui l'oublie. `[AllowAnonymous]` est réservé à la connexion (`AuthController`).
+
 ### Web et MAUI
 
 - Pour tout changement visible, charger le skill `kairufocus-design`
-- Pages protégées : `@attribute [Authorize]`. Un `ApiClient` par bounded context, dans `KairuFocus.Web/Services/`
+- Pages protégées, Web : `@attribute [Authorize]`
+- Pages protégées, MAUI : `[Authorize]` y est sans effet (`Routes.razor` utilise `RouteView`). Au chargement, tester `AuthService.IsAuthenticatedAsync()`, sinon rediriger vers `/login` et sortir. Exemple : `Components/Pages/Journal.razor`
+- Un `ApiClient` par bounded context, dans le dossier `Services/` de chaque projet
 - Textes visibles des pages localisées : dans les `.resx`, pour toutes les langues présentes
 - MAUI n'a pas toutes les pages du Web (ni Dashboard, Community, Profile, Stats) : n'en porter une que si la demande le dit
 
@@ -150,6 +156,9 @@ Les contrôleurs (`src/KairuFocus.Api/{BC}/`) reçoivent `IMediator`, appellent 
 - Colonne `NOT NULL` sur une table existante : l'ajouter nullable, remplir les lignes, puis la passer en `NOT NULL`
 - Compatible SQL Server local et Azure SQL (production)
 - Ne jamais modifier une migration déjà appliquée en production : en créer une nouvelle
+- L'API applique les migrations à son démarrage (`Program.cs`), production comprise : une migration fusionnée s'exécute au déploiement suivant
+- Toujours relire la migration générée : `Up()` ne fait que le changement voulu. Un renommage peut sortir en `DropColumn` + `AddColumn`, qui efface les données : utiliser `RenameColumn`
+- Avant de supprimer une table ou une colonne, reprendre ses données. Si la perte est voulue, la signaler à l'utilisateur et la documenter par un commentaire `DATA LOSS` dans la migration
 
 ### Tests
 
