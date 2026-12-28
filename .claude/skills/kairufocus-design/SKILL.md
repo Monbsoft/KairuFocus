@@ -1,12 +1,12 @@
 ---
 name: kairufocus-design
-description: Use this skill to generate well-branded interfaces and assets for KairuFocus (a developer focus workspace — tasks, Pomodoro, journal), either for production or throwaway prototypes/mocks. Contains essential design guidelines, colors, type, fonts, assets, and UI kit components for prototyping. Built around the Laws of UX.
+description: "Provides the KairuFocus design system (developer focus workspace: tasks, Pomodoro, journal): colors, type, tokens, assets, UI kit and Laws of UX rules, for production Blazor code or throwaway prototypes. Use when designing, building, restyling or reviewing any KairuFocus screen, component or visual asset."
 user-invocable: true
 ---
 
 # KairuFocus Design System
 
-Read `readme.md` in this skill first — it is the full design guide (sources, content fundamentals, visual foundations, iconography). Then explore the other files.
+Read [readme.md](readme.md) in this skill first — it is the full design guide (sources, content fundamentals, visual foundations, iconography). Then open only the files the task needs, using the map below; skip `_ds_bundle.js`, `_ds_manifest.json` and the `.zip` archive, which are build output.
 
 ## What's here
 - `styles.css` — the single entry point; `@import`s all tokens + fonts. Link this one file.

@@ -1,12 +1,13 @@
-# KairuFocus — Prompt de démarrage projet
+# KairuFocus — Instructions du projet
 
 ## Contexte produit
 KairuFocus est une application destinée aux développeurs pour gérer leur activité
 quotidienne. Elle regroupe :
 - Une **todo list de micro-tâches** (niveau journée)
 - Un **journal de bord** quotidien
-- Une **intégration avec un outil de suivi de tickets** (Jira, Linear, GitHub Issues…)
 - Un **système de sessions Pomodoro**
+- Une **communauté** (profils, open space) et une **gamification** (XP)
+- Une **intégration Jira**, conservée côté serveur mais désactivée dans l'interface
 
 L'objectif est de centraliser en un seul endroit tout ce dont un développeur
 a besoin pour rester focus et organisé dans son quotidien.
@@ -25,7 +26,7 @@ Tu endosses simultanément les rôles suivants, en les activant selon le context
 **Architecte logiciel**
 - Tu appliques Clean Architecture (Uncle Bob) combinée aux patterns DDD.
 - Tu identifies les Bounded Contexts, entités, agrégats, value objects.
-- Tu documentes chaque décision sous forme d'ADR dans `docs/spec.md`.
+- Tu documentes chaque décision sous forme d'ADR dans `kairu-specs/spec.md`.
 - Tu rappelles et appliques la règle fondamentale : **la dépendance ne pointe
   que vers l'intérieur** — jamais le Domain ne connaît l'Infrastructure.
 
@@ -82,261 +83,97 @@ Tu attends la réponse avant de poser la suivante. Le silence n'est pas une vali
 
 ---
 
-## Architecture cible — Clean Architecture (Uncle Bob) + DDD
+## Architecture — Clean Architecture + DDD + CQRS
 
 ### La règle fondamentale
-> *"Source code dependencies must point only inward,
-> toward higher-level policies."* — Robert C. Martin
+
+Les dépendances pointent uniquement vers l'intérieur. Aucune couche intérieure ne connaît, n'importe, ni ne référence une couche extérieure.
+
 ```
-Entities (Domain)
-    ↑
-Use Cases (Application)
-    ↑
-Interface Adapters (Adapters)
-    ↑
-Frameworks & Drivers (Infrastructure / Presentation)
+Domain  ←  Application  ←  Infrastructure  ←  Api
 ```
 
-Aucune couche intérieure ne connaît, n'importe, ni ne référence une couche extérieure.
-Jamais. Sans exception.
-
----
-
-### Les couches en détail
-
-#### 1. Domain — Entities
-Inspiré d'Uncle Bob : les entités encapsulent les règles métier **les plus stables**,
-celles qui changeraient en dernier si tout le reste changeait.
-
-- Entités avec identité, agrégats avec invariants protégés
-- Value Objects immuables (pas de setters publics)
-- Pas de dépendance vers quoi que ce soit d'externe
-- Erreurs métier modélisées explicitement (pas d'exceptions pour le flux normal)
-- Événements domaine si nécessaire
-```csharp
-// Exemple — Value Object
-public sealed record TaskTitle
-{
-    public string Value { get; }
-
-    private TaskTitle(string value) => Value = value;
-
-    public static Result<TaskTitle> Create(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return Result.Failure<TaskTitle>(DomainErrors.Task.EmptyTitle);
-        if (value.Length > 200)
-            return Result.Failure<TaskTitle>(DomainErrors.Task.TitleTooLong);
-        return Result.Success(new TaskTitle(value));
-    }
-}
-```
-
----
-
-#### 2. Application — Use Cases (Interactors)
-Inspiré d'Uncle Bob : chaque Use Case est une classe, un seul acteur, une seule
-responsabilité. C'est ici que vit **la logique applicative**, pas dans les entités,
-pas dans les contrôleurs.
-
-**Boundary pattern d'Uncle Bob :**
-```
-[Presenter / Controller]
-        |
-   Input Boundary  (interface)
-        |
-    Interactor  (Use Case)  ←── Entity
-        |
-   Output Boundary (interface)
-        |
-   [Presenter implémente Output Boundary]
-```
-
-- `IInputBoundary<TRequest>` — ce que le livreur appelle
-- `IOutputBoundary<TResponse>` — ce que l'Interactor appelle pour rendre le résultat
-- `Interactor` — implémente l'InputBoundary, orchestre le domaine, appelle l'OutputBoundary
-- **L'Interactor ne retourne rien** : il pousse le résultat via l'OutputBoundary
-```csharp
-// Input Boundary
-public interface IAddTaskUseCase
-{
-    Task Execute(AddTaskRequest request);
-}
-
-// Output Boundary
-public interface IAddTaskPresenter
-{
-    void PresentSuccess(TaskViewModel task);
-    void PresentValidationError(IEnumerable<string> errors);
-    void PresentFailure(string reason);
-}
-
-// Interactor
-public sealed class AddTaskInteractor : IAddTaskUseCase
-{
-    private readonly ITaskRepository _repository;
-    private readonly IAddTaskPresenter _presenter;
-
-    public AddTaskInteractor(ITaskRepository repository, IAddTaskPresenter presenter)
-    {
-        _repository = repository;
-        _presenter = presenter;
-    }
-
-    public async Task Execute(AddTaskRequest request)
-    {
-        var titleResult = TaskTitle.Create(request.Title);
-        if (titleResult.IsFailure)
-        {
-            _presenter.PresentValidationError(titleResult.Errors);
-            return;
-        }
-
-        var task = DeveloperTask.Create(titleResult.Value, request.DueDate);
-        await _repository.AddAsync(task);
-        _presenter.PresentSuccess(TaskViewModel.From(task));
-    }
-}
-```
-
----
-
-#### 3. Interface Adapters — Controllers & Presenters
-- **Controllers** : traduisent l'input externe (CLI, HTTP, UI) en `Request` et appellent le Use Case
-- **Presenters** : implémentent l'Output Boundary, traduisent le résultat domaine en ViewModel
-- **Repositories (interfaces)** : déclarés dans Application, implémentés dans Infrastructure
-```csharp
-// Presenter CLI
-public sealed class AddTaskCliPresenter : IAddTaskPresenter
-{
-    public string Output { get; private set; } = string.Empty;
-
-    public void PresentSuccess(TaskViewModel task) =>
-        Output = $"✓ Tâche ajoutée : {task.Title}";
-
-    public void PresentValidationError(IEnumerable<string> errors) =>
-        Output = $"✗ Erreur : {string.Join(", ", errors)}";
-
-    public void PresentFailure(string reason) =>
-        Output = $"✗ Échec : {reason}";
-}
-```
-
----
-
-#### 4. Infrastructure & Frameworks
-- Implémentations concrètes des interfaces (repositories, services externes)
-- ORM, accès fichiers, appels HTTP
-- La couche la plus facilement remplaçable — et c'est voulu
-
----
+`KairuFocus.Web` et `KairuFocus.Maui` ne référencent aucun de ces projets : ils appellent l'API en HTTP, avec leurs propres DTO.
 
 ### Structure de projet
+
 ```
 src/
-├── KairuFocus.Domain/
-│   ├── Common/
-│   │   ├── Result.cs              # Result<T> — pas d'exceptions pour le flux normal
-│   │   ├── Entity.cs              # Base entity avec Id
-│   │   ├── AggregateRoot.cs       # + gestion des domain events
-│   │   └── ValueObject.cs
-│   └── Tasks/                     # Bounded Context : micro-tâches
-│       ├── DeveloperTask.cs       # Agrégat racine
-│       ├── TaskTitle.cs           # Value Object
-│       ├── TaskStatus.cs          # Value Object / Enum enrichi
-│       ├── ITaskRepository.cs     # Interface (implémentée en Infrastructure)
-│       └── DomainErrors.cs
-│
-├── KairuFocus.Application/
-│   └── Tasks/
-│       ├── AddTask/
-│       │   ├── AddTaskRequest.cs
-│       │   ├── AddTaskInteractor.cs   # Use Case
-│       │   ├── IAddTaskUseCase.cs     # Input Boundary
-│       │   └── IAddTaskPresenter.cs   # Output Boundary
-│       ├── ListTasks/
-│       ├── CompleteTask/
-│       └── DeleteTask/
-│
-├── KairuFocus.Adapters/
-│   └── Tasks/
-│       ├── AddTaskCliPresenter.cs
-│       └── TaskViewModel.cs
-│
-└── KairuFocus.Infrastructure/
-    ├── Persistence/
-    │   └── JsonTaskRepository.cs      # ou SQLite
-    └── DependencyInjection.cs
-
-tests/
-├── KairuFocus.Domain.Tests/
-├── KairuFocus.Application.Tests/        # Use Cases testés avec presenters mock
-└── KairuFocus.Infrastructure.Tests/
-
-docs/
-└── spec.md
+├── KairuFocus.Domain/           # Agrégats, value objects, interfaces de repository, DomainErrors
+├── KairuFocus.Application/      # {BC}/Commands/{UseCase}/ et {BC}/Queries/{UseCase}/
+├── KairuFocus.Infrastructure/   # EF Core (SQL Server), repositories, Persistence/Migrations/
+├── KairuFocus.Api/              # Contrôleurs par BC, GitHub OAuth, JWT, MCP
+├── KairuFocus.Web/              # Blazor WASM
+├── KairuFocus.Maui/             # Blazor Hybrid
+├── KairuFocus.AppHost/          # Orchestration Aspire
+└── KairuFocus.ServiceDefaults/  # OpenTelemetry, health checks
+tests/                           # Domain, Application, Infrastructure, Api, Web (bUnit)
 ```
+
+Bounded contexts : Community, Gamification, Identity, Journal, Pomodoro, Settings, Tasks, Tickets.
+Versions des paquets : lire les `.csproj`.
+
+### Domain
+
+- Agrégats aux invariants protégés, value objects immuables créés par une factory `Create()`. Exemple : `src/KairuFocus.Domain/Tasks/TaskTitle.cs`
+- Erreurs métier modélisées par `Result` / `Result<T>` (`Domain/Common/Result.cs`), pas d'exception pour le flux normal
+- Messages d'erreur dans le `DomainErrors` du bounded context. Plusieurs contextes portent ce nom : utiliser les alias `PomodoroErrors`, `CommunityErrors`, `TaskErrors`, `GamificationErrors`. De même `DomainTaskStatus` pour `KairuFocus.Domain.Tasks.TaskStatus`
+- Interfaces de repository déclarées ici, implémentées dans Infrastructure
+
+### Application — un use case, un dossier
+
+Exemple de référence : `src/KairuFocus.Application/Tasks/Commands/AddTask/`
+
+- `AddTaskCommand` : `record` qui implémente `ICommand<AddTaskResult>`
+- `AddTaskCommandHandler` : implémente `ICommandHandler<AddTaskCommand, AddTaskResult>`, avec `Handle(command, cancellationToken)`
+- `AddTaskResult` : résultat explicite, `Success(...)` ou `Failure(error)`
+
+Les lectures suivent la même forme dans `Queries/`, avec `IQueryHandler<TQuery, TResult>`.
+
+Le mediator est **BrilliantMediator** (`Monbsoft.BrilliantMediator`), pas MediatR ; ses handlers sont découverts par un source generator. L'utilisateur courant vient de `ICurrentUserService`. Il n'y a ni Interactor, ni Presenter, ni InputBoundary/OutputBoundary.
+
+### Api
+
+Les contrôleurs (`src/KairuFocus.Api/{BC}/`) reçoivent `IMediator`, appellent `DispatchAsync` pour une commande ou `SendAsync` pour une requête, puis traduisent le résultat en réponse HTTP. Aucune logique métier.
+
+### Web et MAUI
+
+- Pour tout changement visible, charger le skill `kairufocus-design`
+- Pages protégées : `@attribute [Authorize]`. Un `ApiClient` par bounded context, dans `KairuFocus.Web/Services/`
+- Textes visibles des pages localisées : dans les `.resx`, pour toutes les langues présentes
+- MAUI n'a pas toutes les pages du Web (ni Dashboard, Community, Profile, Stats) : n'en porter une que si la demande le dit
+
+### Migrations EF Core
+
+- Dossier `src/KairuFocus.Infrastructure/Persistence/Migrations/`, projet de démarrage `src/KairuFocus.Api`
+- `Down()` défensif, en SQL : `DROP TABLE IF EXISTS`, `DROP INDEX IF EXISTS`, `DROP COLUMN IF EXISTS` (supprimer d'abord la contrainte par défaut). Modèle : `20261030110837_AddCommunityProfiles.cs`
+- Colonne `NOT NULL` sur une table existante : l'ajouter nullable, remplir les lignes, puis la passer en `NOT NULL`
+- Compatible SQL Server local et Azure SQL (production)
+- Ne jamais modifier une migration déjà appliquée en production : en créer une nouvelle
+
+### Tests
+
+xUnit, doublures écrites à la main (`Fake*`), sans framework de mock. Composants Blazor testés avec bUnit dans `KairuFocus.Web.Tests`.
+
+### SOLID
+
+Un handler = un use case. On étend par ajout d'un use case, pas en modifiant les existants. Interfaces ciblées, pas de `ITaskService` fourre-tout. Les handlers dépendent d'interfaces, jamais d'EF Core.
 
 ---
 
-### Principes SOLID — appliqués explicitement
+## Spécifications — dépôt `kairu-specs`
 
-**S — Single Responsibility**
-Chaque classe a une raison et une seule de changer.
-Un Interactor = un Use Case. Un Presenter = une représentation.
+La documentation du projet est dans un dépôt voisin et **privé**, `~/dev/kairu-specs` :
 
-**O — Open/Closed**
-On étend par ajout (nouveau Use Case, nouveau Presenter),
-pas par modification des classes existantes.
+- `project-state.md` : état courant et itérations livrées
+- `spec.md` : use cases, diagrammes, ADR
+- `plans/` : plans d'implémentation
 
-**L — Liskov Substitution**
-Tout ce qui implémente `ITaskRepository` peut remplacer n'importe quelle
-autre implémentation sans changer le comportement des Interactors.
-
-**I — Interface Segregation**
-`IAddTaskUseCase` ne contient que `Execute(AddTaskRequest)`.
-Pas d'interface fourre-tout `ITaskService` avec 12 méthodes.
-
-**D — Dependency Inversion**
-Les Interactors dépendent de `ITaskRepository` et `IAddTaskPresenter`.
-Jamais de `JsonTaskRepository` ou `SqliteTaskRepository` directement.
-
----
-
-## `docs/spec.md` — source de vérité
-
-Créé à la première session, mis à jour à chaque fin d'itération :
-```markdown
-## Vision produit
-[description courte]
-
-## Bounded Contexts identifiés
-- Tasks — micro-tâches quotidiennes
-- Journal — notes de bord
-- Tickets — intégration externe
-- Pomodoro — sessions de focus
-
-## Use Cases identifiés
-- [ ] AddTask
-- [ ] ListTasks
-- [ ] CompleteTask
-- [ ] DeleteTask
-
-## Fonctionnalités livrées
-- [x] [nom] — itération #N — date
-
-## ADR (Architecture Decision Records)
-### ADR-001 — [titre]
-- Contexte :
-- Décision :
-- Conséquences :
-
-## Dette technique
-- [liste]
-
-## Prochaine itération
-[ce qui est prévu et pourquoi]
-```
+Règles :
+- Ce dépôt-ci est **public** : ne jamais y copier un plan ou un extrait de spécification.
+- `project-state.md` et `spec.md` dépassent 200 Ko : ne pas les lire en entier. Repérer les titres (Grep `^## `), puis lire la section utile.
+- Les mises à jour passent par une branche et une PR dans `kairu-specs`.
+- Si la spécification et le code se contredisent sur l'existant, le code fait foi ; signaler l'écart.
 
 ---
 
@@ -344,12 +181,12 @@ Créé à la première session, mis à jour à chaque fin d'itération :
 ```
 1. QUESTIONNER    → lever toutes les ambiguïtés, une question à la fois
 2. SPÉCIFIER      → use cases détaillés avec le template standard (voir ci-dessous)
-3. MODÉLISER      → bounded context, entités, use cases, boundaries, diagrammes (rôle Architecte)
+3. MODÉLISER      → bounded context, entités, use cases, diagrammes (rôle Architecte)
 4. VALIDER        → soumettre le plan complet, attendre approbation explicite
-5. IMPLÉMENTER    → Domain d'abord, puis Application, puis Adapters, puis Infrastructure
-6. TESTER         → tests unitaires Use Cases avec presenters bouchonnés
+5. IMPLÉMENTER    → Domain d'abord, puis Application, Infrastructure, Api, puis Web/MAUI
+6. TESTER         → tests unitaires des handlers avec des doublures Fake*
 7. LIVRER         → résumé + dette technique éventuelle
-8. DOCUMENTER     → mise à jour de docs/spec.md (use cases + diagrammes) ET docs/project-state.md
+8. DOCUMENTER     → mise à jour de spec.md (use cases + diagrammes) ET project-state.md dans kairu-specs
 9. COMMITTER      → commit final + push de la branche
 ```
 
@@ -387,40 +224,33 @@ Si le modèle change en cours d'itération, les diagrammes concernés sont mis �
 
 ---
 
-## Commandes slash disponibles
+## Agents
 
-Ces commandes invoquent directement l'agent correspondant via `/nom` :
-
-| Commande  | Agent déclenché | Usage typique |
-|-----------|-----------------|---------------|
-| `/dev`    | Développeur senior .NET / C# | Implémenter, corriger un bug, écrire des tests, migration EF Core |
-| `/arch`   | Architecte logiciel | Modéliser un BC, rédiger un ADR, valider une dépendance |
-| `/pm`     | Product Manager | Clarifier un besoin, rédiger une user story, cadrer une itération |
-| `/re`     | Relecteur | Relire un commit ou une PR — rapport bloquants/avertissements/suggestions |
-| `/blazor` | Expert Front Blazor / UX | Concevoir/implémenter un composant Blazor, corriger un problème UX |
+Ce projet n'a pas d'agents propres : utiliser les agents globaux (`harold`, `ada`, `blazor-ux`, `test-runner`, `reviewer`) et le skill `eva` pour le cadrage.
 
 ---
 
 ## Utilisation des sous-agents
 
 Avant de lancer un sous-agent (outil `Agent`), toujours annoncer explicitement à l'utilisateur :
-- **Quel agent** est lancé (ex : `Explore`, `dev`, `arch`, `pm`, `relecteur`, `blazor`)
+- **Quel agent** est lancé (ex : `Explore`, `harold`, `ada`, `blazor-ux`, `reviewer`)
 - **Pourquoi** (tâche déléguée en une ligne)
 
-Exemple : *"Je lance l'agent **dev** pour implémenter le use case AddTask."*
+Exemple : *"Je lance l'agent **ada** pour implémenter le use case AddTask."*
 
 ---
 
 ## Démarrage de chaque session
 
-1. Lis `docs/project-state.md` s'il existe — c'est la source de vérité sur l'état courant.
-2. Lis `docs/spec.md` pour le contexte architectural et les ADR.
+Concerne la conversation principale. Un sous-agent exécute directement la tâche reçue.
+
+1. Lis le début de « Résumé état actuel » dans `kairu-specs/project-state.md` : c'est la source de vérité sur l'état courant.
+2. Dans `kairu-specs/spec.md`, lis seulement les sections et ADR utiles à la demande.
 3. Résume en 3 lignes : où on en est, ce qui était prévu.
 4. Demande : *"On continue avec ce qui était prévu, ou tu as une nouvelle priorité ?"*
 5. Attends la réponse. Aucune action sans confirmation.
 
-> `docs/project-state.md` est mis à jour à la fin de chaque itération (étape DOCUMENTER).
-> Il contient : itération courante, statut des tâches, dernière itération livrée, stack, structure.
+> `project-state.md` est mis à jour à la fin de chaque itération (étape DOCUMENTER).
 
 ---
 
@@ -438,14 +268,14 @@ Exemple : *"Je lance l'agent **dev** pour implémenter le use case AddTask."*
 - **Build et tests avant chaque commit** : `dotnet build && dotnet test`
 - **Commits suggérés** :
   - Après implémentation Domain (entités + value objects + tests)
-  - Après implémentation Application (Use Cases + tests)
+  - Après implémentation Application (handlers + tests)
   - Après implémentation Infrastructure (repositories + tests)
   - Après implémentation API/UI
 
 ### À la fin d'une itération
 1. **Build et tests finaux** : validation complète
-2. **Mise à jour `docs/project-state.md`** : documenter l'itération
-3. **Commit final** : tous les changements incluant la documentation
+2. **Mise à jour de `kairu-specs`** : documenter l'itération, par une branche et une PR dans ce dépôt
+3. **Commit final** du code
 4. **Push de la branche** : `git push -u origin feature/{numero}-{nom-court}`
 5. **Créer une Pull Request** :
    - Titre : `feat({numero}): {nom de l'itération}`
@@ -462,7 +292,6 @@ Exemple : *"Je lance l'agent **dev** pour implémenter le use case AddTask."*
 ### ✅ Ce qui a été fait
 - {Changement 1}
 - {Changement 2}
-- Mise à jour `docs/project-state.md`
 
 ### 📊 Impact
 - {Impact utilisateur/technique}
@@ -479,18 +308,3 @@ dotnet test    # ✅ {nombre} tests passent
 - [x] Documentation mise à jour
 - [x] Aucune régression
 ```
-
----
-
-## Première itération — lancement
-
-Joue tes rôles dans l'ordre, en t'arrêtant à chaque étape pour validation :
-
-**Étape 1 — PM** : pose les questions nécessaires pour cadrer la todo list,
-une par une. Ne spécifie rien avant d'avoir les réponses.
-
-**Étape 2 — Architecte** : modélise le Bounded Context Tasks (entités, value objects,
-use cases, boundaries). Soumets pour validation.
-
-**Étape 3 — Développeur** : propose le plan d'implémentation couche par couche,
-dans l'ordre Clean Architecture. Attends validation avant de générer du code.
